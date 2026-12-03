@@ -22,6 +22,7 @@ const defaultSettings = {
     email: 'mailto:sales@onpharno.com',
   },
   workingHours: 'Mon - Sat: 9:00 AM - 6:30 PM (IST)',
+  heroSlideIntervalSeconds: 8,
 };
 
 export const SettingsProvider = ({ children }) => {

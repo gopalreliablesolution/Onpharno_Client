@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../api/client';
+import { useSettings } from '../../context/SettingsContext';
 import getImageUrl from '../../utils/imageUrl';
 import {
   Plus,
@@ -14,7 +15,8 @@ import {
   MoveUp,
   MoveDown,
   Eye,
-  EyeOff
+  EyeOff,
+  Clock
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Portal from '../../components/common/Portal';
@@ -37,10 +39,34 @@ const initialBannerState = {
 
 const Banners = () => {
   const queryClient = useQueryClient();
+  const { settings, refreshSettings } = useSettings();
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [slideSeconds, setSlideSeconds] = useState(8);
+  const [savingSpeed, setSavingSpeed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (settings?.heroSlideIntervalSeconds !== undefined) {
+      setSlideSeconds(Number(settings.heroSlideIntervalSeconds));
+    }
+  }, [settings?.heroSlideIntervalSeconds]);
+
+  const handleSaveSpeed = async (secondsVal = slideSeconds) => {
+    const val = Math.min(60, Math.max(0, Number(secondsVal) || 0));
+    setSavingSpeed(true);
+    try {
+      await apiClient.put('/admin/banners/settings', { heroSlideIntervalSeconds: val });
+      setSlideSeconds(val);
+      await refreshSettings();
+      toast.success(val === 0 ? 'Auto-slide disabled (manual mode)' : `Hero slider speed set to ${val}s`);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update slider speed');
+    } finally {
+      setSavingSpeed(false);
+    }
+  };
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(initialBannerState);
   const [uploadingTarget, setUploadingTarget] = useState(null);
@@ -186,6 +212,64 @@ const Banners = () => {
         >
           <Plus className="w-4 h-4" /> Add Hero Slide
         </button>
+      </div>
+
+      {/* Dynamic Hero Slider Speed Control */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-charcoal">Hero Slider Auto-Play Speed</p>
+            <p className="text-xs text-gray-500">
+              Controls how long each hero slide stays visible before transitioning (0 = manual only).
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { label: '5s', val: 5 },
+            { label: '8s (Default)', val: 8 },
+            { label: '12s (Slow)', val: 12 },
+            { label: '15s', val: 15 },
+            { label: 'Manual', val: 0 },
+          ].map((preset) => (
+            <button
+              key={preset.val}
+              type="button"
+              disabled={savingSpeed}
+              onClick={() => handleSaveSpeed(preset.val)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                Number(slideSeconds) === preset.val
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-warm/50 text-gray-700 border-gray-200 hover:border-primary'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+          <div className="flex items-center gap-1.5 ml-1">
+            <input
+              type="number"
+              min="0"
+              max="60"
+              value={slideSeconds}
+              onChange={(e) => setSlideSeconds(e.target.value)}
+              className="w-16 px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+              aria-label="Custom seconds"
+            />
+            <span className="text-xs text-gray-500">sec</span>
+            <button
+              type="button"
+              disabled={savingSpeed}
+              onClick={() => handleSaveSpeed(slideSeconds)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-navy text-white hover:bg-navy/90 disabled:opacity-60"
+            >
+              {savingSpeed ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </div>
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">

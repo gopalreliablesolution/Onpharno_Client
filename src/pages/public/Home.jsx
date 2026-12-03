@@ -100,13 +100,15 @@ const Home = () => {
     .map((p) => p.trim())
     .filter(Boolean);
 
+  const heroSlideSeconds = Number(settings?.heroSlideIntervalSeconds ?? 8);
+
   useEffect(() => {
-    if (activeBanners.length <= 1) return;
+    if (activeBanners.length <= 1 || !Number.isFinite(heroSlideSeconds) || heroSlideSeconds <= 0) return;
     const interval = setInterval(() => {
       setCurrentBanner((prev) => (prev + 1) % activeBanners.length);
-    }, 5000);
+    }, Math.max(2, heroSlideSeconds) * 1000);
     return () => clearInterval(interval);
-  }, [activeBanners.length]);
+  }, [activeBanners.length, heroSlideSeconds]);
 
   useEffect(() => {
     if (currentBanner >= activeBanners.length) setCurrentBanner(0);
@@ -698,7 +700,7 @@ const Home = () => {
             return (
               <div
                 key={b._id || idx}
-                className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
                   isActive ? 'opacity-100 z-10 pointer-events-auto' : 'opacity-0 z-0 pointer-events-none'
                 }`}
               >

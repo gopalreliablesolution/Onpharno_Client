@@ -117,17 +117,23 @@ const TextBlock = ({ b, txt, has }) =>
     </section>
   ) : null;
 
-const GRID_COLS = { 2: 'sm:grid-cols-2', 3: 'sm:grid-cols-2 lg:grid-cols-3', 4: 'sm:grid-cols-2 lg:grid-cols-4', 5: 'sm:grid-cols-2 lg:grid-cols-5' };
+const FLEX_CARD_WIDTH = {
+  2: 'w-full sm:w-[calc(50%-0.625rem)]',
+  3: 'w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(33.333%-0.875rem)]',
+  4: 'w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]',
+  5: 'w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(20%-1rem)]',
+};
 
 const IconGrid = ({ b, txt, has, arr }) => {
   const items = arr(b.items);
   if (!has(b.title) && !has(b.subtitle) && !items.length) return null;
+  const cardWidth = FLEX_CARD_WIDTH[b.cols] || FLEX_CARD_WIDTH[4];
   return (
     <section>
       <SectionHead b={b} txt={txt} />
-      <div className={`grid grid-cols-1 gap-4 ${GRID_COLS[b.cols] || GRID_COLS[4]}`}>
+      <div className="flex flex-wrap justify-center gap-5">
         {items.map((it, i) => (
-          <div key={i} className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col gap-2">
+          <div key={i} className={`${cardWidth} bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col gap-2`}>
             {it.icon && <span className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center text-lg"><i className={txt(it.icon)} /></span>}
             {txt(it.num) && <span className="font-serif font-bold text-primary text-xl">{txt(it.num)}</span>}
             {txt(it.title) && <h3 className="font-bold text-sm text-charcoal leading-snug">{txt(it.title)}</h3>}
@@ -143,13 +149,14 @@ const Steps = ({ b, txt, has, arr }) => {
   const items = arr(b.items);
   if (!has(b.title) && !has(b.subtitle) && !items.length) return null;
   const flow = b.variant === 'flow';
+  const cardWidth = FLEX_CARD_WIDTH[b.cols] || FLEX_CARD_WIDTH[4];
   return (
     <section>
       <SectionHead b={b} txt={txt} />
       {flow ? (
-        <div className={`grid grid-cols-1 gap-5 ${GRID_COLS[b.cols] || GRID_COLS[4]}`}>
+        <div className="flex flex-wrap justify-center gap-5">
           {items.map((it, i) => (
-            <div key={i} className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm h-full flex flex-col items-center text-center hover:shadow-lg transition-shadow">
+            <div key={i} className={`${cardWidth} bg-white rounded-2xl border border-gray-200 p-6 shadow-sm flex flex-col items-center text-center hover:shadow-lg transition-shadow`}>
               {txt(it.image) && <img src={getImageUrl(txt(it.image))} alt="" className="h-32 w-full object-contain mb-4" onError={(e) => { e.target.style.display = 'none'; }} />}
               {(it.icon || txt(it.num)) && (
                 <span className="w-11 h-11 rounded-full bg-primary/10 text-primary border-2 border-primary/30 flex items-center justify-center text-sm font-bold mb-3">
@@ -162,9 +169,9 @@ const Steps = ({ b, txt, has, arr }) => {
           ))}
         </div>
       ) : (
-        <div className={`grid grid-cols-1 gap-4 ${GRID_COLS[b.cols] || GRID_COLS[4]}`}>
+        <div className="flex flex-wrap justify-center gap-5">
           {items.map((it, i) => (
-            <div key={i} className="bg-warm/40 rounded-2xl border border-gray-200 p-5">
+            <div key={i} className={`${cardWidth} bg-warm/40 rounded-2xl border border-gray-200 p-5`}>
               <div className="flex items-center gap-3 mb-2">
                 {(it.icon || txt(it.num)) && (
                   <span className="w-9 h-9 rounded-full bg-primary/10 text-primary flex items-center justify-center text-sm font-bold shrink-0">
@@ -185,12 +192,13 @@ const Steps = ({ b, txt, has, arr }) => {
 const ImageCards = ({ b, txt, has, arr }) => {
   const items = arr(b.items);
   if (!has(b.title) && !has(b.subtitle) && !items.length) return null;
+  const cardWidth = FLEX_CARD_WIDTH[b.cols] || FLEX_CARD_WIDTH[3];
   return (
     <section>
       <SectionHead b={b} txt={txt} />
-      <div className={`grid grid-cols-1 gap-5 ${GRID_COLS[b.cols] || GRID_COLS[3]}`}>
+      <div className="flex flex-wrap justify-center gap-5">
         {items.map((it, i) => (
-          <div key={i} className={`group rounded-2xl border overflow-hidden flex flex-col ${b.dark ? 'bg-navy text-white border-navy-800' : 'bg-white border-gray-200'} shadow-sm`}>
+          <div key={i} className={`${cardWidth} group rounded-2xl border overflow-hidden flex flex-col ${b.dark ? 'bg-navy text-white border-navy-800' : 'bg-white border-gray-200'} shadow-sm`}>
             {txt(it.image) && (
               <div className="h-40 w-full overflow-hidden bg-warm/40">
                 <img src={getImageUrl(txt(it.image))} alt={txt(it.title)} className="h-full w-full object-contain p-2 group-hover:scale-105 transition-transform" onError={(e) => { e.target.style.display = 'none'; }} />

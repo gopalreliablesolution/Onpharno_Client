@@ -499,7 +499,7 @@ const ProductsAdmin = () => {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-gray-700 uppercase">Dosage Form *</label>
-                    <Link to="/admin/categories" className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5">
+                    <Link to="/admin/categories?tab=dosage_form" className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5">
                       Manage <ExternalLink className="w-2.5 h-2.5" />
                     </Link>
                   </div>
@@ -524,7 +524,7 @@ const ProductsAdmin = () => {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <label className="block text-xs font-semibold text-gray-700 uppercase">Health / Therapeutic Category *</label>
-                    <Link to="/admin/categories" className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5">
+                    <Link to="/admin/categories?tab=health_category" className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5">
                       Manage <ExternalLink className="w-2.5 h-2.5" />
                     </Link>
                   </div>

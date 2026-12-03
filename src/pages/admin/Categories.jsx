@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import apiClient from '../../api/client';
 import getImageUrl from '../../utils/imageUrl';
 import {
@@ -27,10 +28,28 @@ const initialCategoryState = {
 };
 
 const Categories = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTab = ['all', 'health_category', 'dosage_form'].includes(searchParams.get('tab'))
+    ? searchParams.get('tab')
+    : 'all';
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [activeTab, setActiveTab] = useState('all'); // all, health_category, dosage_form
+  const [activeTab, setActiveTab] = useState(initialTab); // all, health_category, dosage_form
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (['all', 'health_category', 'dosage_form'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    } else if (!tabParam) {
+      setActiveTab('all');
+    }
+  }, [searchParams]);
+
+  const handleTabChange = (nextTab) => {
+    setActiveTab(nextTab);
+    setSearchParams(nextTab === 'all' ? {} : { tab: nextTab }, { replace: true });
+  };
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -180,7 +199,7 @@ const Categories = () => {
       <div className="bg-white p-4 rounded-2xl border border-gray-200 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2 p-1 bg-warm rounded-xl w-full md:w-auto">
           <button
-            onClick={() => setActiveTab('all')}
+            onClick={() => handleTabChange('all')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'all' ? 'bg-white text-primary shadow-sm' : 'text-gray-600 hover:text-charcoal'
             }`}
@@ -188,7 +207,7 @@ const Categories = () => {
             All Classifications ({categories.length})
           </button>
           <button
-            onClick={() => setActiveTab('health_category')}
+            onClick={() => handleTabChange('health_category')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'health_category' ? 'bg-white text-primary shadow-sm' : 'text-gray-600 hover:text-charcoal'
             }`}
@@ -196,7 +215,7 @@ const Categories = () => {
             Health Categories ({categories.filter(c => c.type === 'health_category').length})
           </button>
           <button
-            onClick={() => setActiveTab('dosage_form')}
+            onClick={() => handleTabChange('dosage_form')}
             className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
               activeTab === 'dosage_form' ? 'bg-white text-primary shadow-sm' : 'text-gray-600 hover:text-charcoal'
             }`}

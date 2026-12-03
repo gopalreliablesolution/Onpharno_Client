@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Link } from 'react-router-dom';
 import apiClient from '../../api/client';
 import getImageUrl from '../../utils/imageUrl';
 import {
@@ -15,44 +16,16 @@ import {
   Layers,
   FileText,
   Eye,
-  Filter
+  Filter,
+  ExternalLink
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Portal from '../../components/common/Portal';
 
-const DOSAGE_OPTIONS = [
-  'Liquid-Filled Hard Capsules',
-  'Capsule-in-Capsule',
-  'Pellets-in-Capsule',
-  'Gummies',
-  'Effervescent Tablets',
-  'Soft Gel Capsules',
-  'Tablets',
-  'Capsules',
-  'Syrups & Liquids',
-  'Oral Shots',
-  'Sachets & Powders'
-];
-
-const CATEGORY_OPTIONS = [
-  'Multivitamins Supplement',
-  'Women Supplement',
-  'Kids Supplement',
-  'Ortho Supplement',
-  'Brain Memory and Neuro Supplement',
-  'Stress Relief & Sleep Supplement',
-  'Digestive & Probiotic Supplement',
-  'Hair Skin and Nail Supplement',
-  'Weight Loss Supplement',
-  'Heart Supplement',
-  'Eye Liver Kidney Supplement',
-  'Energy & Gym Supplement'
-];
-
 const initialProductState = {
   name: '',
-  dosageForm: 'Liquid-Filled Hard Capsules',
-  healthCategory: 'Multivitamins Supplement',
+  dosageForm: '',
+  healthCategory: '',
   description: '',
   packaging: 'Alu-Alu Blister, HDPE Bottles with Induction Seal',
   moq: '50,000 Units',
@@ -67,7 +40,9 @@ const initialProductState = {
 
 const ProductsAdmin = () => {
   const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [dosageFilter, setDosageFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -81,15 +56,52 @@ const ProductsAdmin = () => {
   const [submitting, setSubmitting] = useState(false);
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
 
+  const activeDosageOptions = useMemo(() => {
+    return categories
+      .filter((c) => c.type === 'dosage_form' && c.active !== false)
+      .map((c) => c.name);
+  }, [categories]);
+
+  const activeCategoryOptions = useMemo(() => {
+    return categories
+      .filter((c) => c.type === 'health_category' && c.active !== false)
+      .map((c) => c.name);
+  }, [categories]);
+
+  const allDosageFilterOptions = useMemo(() => {
+    const set = new Set([
+      ...categories.filter((c) => c.type === 'dosage_form').map((c) => c.name),
+      ...products.map((p) => p.dosageForm).filter(Boolean),
+    ]);
+    return Array.from(set);
+  }, [categories, products]);
+
+  const allCategoryFilterOptions = useMemo(() => {
+    const set = new Set([
+      ...categories.filter((c) => c.type === 'health_category').map((c) => c.name),
+      ...products.map((p) => p.healthCategory).filter(Boolean),
+    ]);
+    return Array.from(set);
+  }, [categories, products]);
+
   const fetchProducts = async () => {
     setLoading(true);
+    setError('');
     try {
-      const res = await apiClient.get('/admin/products');
-      if (res.success && res.data) {
-        setProducts(res.data);
+      const [prodRes, catRes] = await Promise.all([
+        apiClient.get('/admin/products?limit=200'),
+        apiClient.get('/admin/categories?limit=200'),
+      ]);
+      if (prodRes.success && prodRes.data) {
+        setProducts(prodRes.data);
+      }
+      if (catRes.success && catRes.data) {
+        setCategories(catRes.data.sort((a, b) => (a.order || 0) - (b.order || 0)));
       }
     } catch (err) {
-      toast.error('Failed to load products from server');
+      const msg = err?.message || 'Failed to load products from server';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -101,7 +113,11 @@ const ProductsAdmin = () => {
 
   const handleOpenCreate = () => {
     setEditingId(null);
-    setFormData(initialProductState);
+    setFormData({
+      ...initialProductState,
+      dosageForm: activeDosageOptions[0] || '',
+      healthCategory: activeCategoryOptions[0] || '',
+    });
     setIsModalOpen(true);
   };
 
@@ -109,8 +125,8 @@ const ProductsAdmin = () => {
     setEditingId(product._id);
     setFormData({
       name: product.name || '',
-      dosageForm: product.dosageForm || 'Liquid-Filled Hard Capsules',
-      healthCategory: product.healthCategory || 'Multivitamins Supplement',
+      dosageForm: product.dosageForm || activeDosageOptions[0] || '',
+      healthCategory: product.healthCategory || activeCategoryOptions[0] || '',
       description: product.description || '',
       packaging: product.packaging || '',
       moq: product.moq || '50,000 Units',
@@ -298,14 +314,14 @@ const ProductsAdmin = () => {
           />
         </div>
 
-        <div className="flex items-center gap-2 w-full md:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <select
             value={dosageFilter}
             onChange={(e) => setDosageFilter(e.target.value)}
             className="text-xs border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 focus:outline-none focus:border-primary flex-1 md:flex-none"
           >
             <option value="">All Dosage Forms</option>
-            {DOSAGE_OPTIONS.map(d => (
+            {allDosageFilterOptions.map(d => (
               <option key={d} value={d}>{d}</option>
             ))}
           </select>
@@ -316,7 +332,7 @@ const ProductsAdmin = () => {
             className="text-xs border border-gray-200 rounded-xl px-3 py-2 bg-white text-gray-700 focus:outline-none focus:border-primary flex-1 md:flex-none"
           >
             <option value="">All Health Categories</option>
-            {CATEGORY_OPTIONS.map(c => (
+            {allCategoryFilterOptions.map(c => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
@@ -326,7 +342,32 @@ const ProductsAdmin = () => {
       {/* Products Table */}
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 text-center text-gray-500 text-sm">Loading formulations catalog...</div>
+          <div className="p-6 space-y-4 animate-pulse">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-4">
+                <div className="w-12 h-12 bg-gray-200 rounded-lg shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-56 bg-gray-200 rounded" />
+                  <div className="h-3 w-40 bg-gray-100 rounded" />
+                </div>
+                <div className="w-24 h-6 bg-gray-200 rounded" />
+                <div className="w-20 h-6 bg-gray-200 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="p-12 text-center text-gray-600 space-y-3">
+            <AlertCircle className="w-10 h-10 mx-auto text-red-400" />
+            <p className="text-sm font-semibold text-charcoal">Failed to load products</p>
+            <p className="text-xs text-gray-500">{error}</p>
+            <button
+              type="button"
+              onClick={fetchProducts}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark"
+            >
+              Retry
+            </button>
+          </div>
         ) : filteredProducts.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <Package className="w-10 h-10 mx-auto text-gray-300 mb-2" />
@@ -456,26 +497,50 @@ const ProductsAdmin = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Dosage Form *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-gray-700 uppercase">Dosage Form *</label>
+                    <Link to="/admin/categories?tab=dosage_form" className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5">
+                      Manage <ExternalLink className="w-2.5 h-2.5" />
+                    </Link>
+                  </div>
                   <select
+                    required
                     value={formData.dosageForm}
                     onChange={(e) => setFormData({ ...formData, dosageForm: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-primary bg-white"
                   >
-                    {DOSAGE_OPTIONS.map(d => (
+                    {activeDosageOptions.length === 0 && !formData.dosageForm && (
+                      <option value="">No active dosage forms</option>
+                    )}
+                    {formData.dosageForm && !activeDosageOptions.includes(formData.dosageForm) && (
+                      <option value={formData.dosageForm}>{formData.dosageForm} (Current / Inactive)</option>
+                    )}
+                    {activeDosageOptions.map(d => (
                       <option key={d} value={d}>{d}</option>
                     ))}
                   </select>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-700 uppercase mb-1">Health / Therapeutic Category *</label>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="block text-xs font-semibold text-gray-700 uppercase">Health / Therapeutic Category *</label>
+                    <Link to="/admin/categories?tab=health_category" className="text-[11px] text-primary hover:underline font-medium inline-flex items-center gap-0.5">
+                      Manage <ExternalLink className="w-2.5 h-2.5" />
+                    </Link>
+                  </div>
                   <select
+                    required
                     value={formData.healthCategory}
                     onChange={(e) => setFormData({ ...formData, healthCategory: e.target.value })}
                     className="w-full px-3.5 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:border-primary bg-white"
                   >
-                    {CATEGORY_OPTIONS.map(c => (
+                    {activeCategoryOptions.length === 0 && !formData.healthCategory && (
+                      <option value="">No active health categories</option>
+                    )}
+                    {formData.healthCategory && !activeCategoryOptions.includes(formData.healthCategory) && (
+                      <option value={formData.healthCategory}>{formData.healthCategory} (Current / Inactive)</option>
+                    )}
+                    {activeCategoryOptions.map(c => (
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>

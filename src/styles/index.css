@@ -34,17 +34,9 @@
 .prose ol { list-style: decimal; }
 .prose blockquote { border-left: 3px solid #D85430; padding-left: 1rem; margin: 1rem 0; color: #555; }
 
-/* Admin edit popups: hide the scrollbar line and divider lines inside modals */
-.fixed.inset-0.z-50 .overflow-y-auto { scrollbar-width: none; }
-.fixed.inset-0.z-50 .overflow-y-auto::-webkit-scrollbar { display: none; }
-.fixed.inset-0.z-50 .border-b,
-.fixed.inset-0.z-50 .border-t { border-color: transparent !important; }
-
-/* Neutralize Tailwind space-y margins inside admin popups */
-.fixed.inset-0.z-50 [class*="space-y-"] > :not([hidden]) ~ :not([hidden]) {
-  --tw-space-y-reverse: 0;
-  margin-top: 0 !important;
-  margin-bottom: 0 !important;
+/* Admin edit popups: keep clean subtle scrollbar without breaking modal spacing or dividers */
+.fixed.inset-0.z-50 .overflow-y-auto {
+  scrollbar-width: thin;
 }
 
 /* Custom subtle scrollbar */

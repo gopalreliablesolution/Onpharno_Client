@@ -30,14 +30,20 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useSettings } from '../../context/SettingsContext';
 import apiClient from '../../api/client';
+import AdminErrorBoundary from '../admin/AdminErrorBoundary';
 import { ChevronDown, Sparkles, Handshake, Cpu } from 'lucide-react';
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { user, logout } = useAuth();
   const { settings } = useSettings();
+
+  React.useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [location.pathname, location.search]);
 
   const handleLogout = async () => {
     await logout();
@@ -109,7 +115,7 @@ const AdminLayout = () => {
       .map((i) => ({
         name: i.title,
         url: i.url,
-        adminPath: ADMIN_PATH_BY_URL[i.url] || '/admin/about-story',
+        adminPath: ADMIN_PATH_BY_URL[i.url] || (i.url?.startsWith('/products/') ? '/admin/products-pages' : '/admin/about-story'),
         section: SECTION_BY_URL[i.url] || '',
         page: PAGE_BY_URL[i.url] || '',
       })),
@@ -158,12 +164,22 @@ const AdminLayout = () => {
   const canManage = ['superadmin', 'admin', 'editor'].includes(user?.role);
 
   return (
-    <div className="flex h-screen bg-gray-50 text-gray-800">
+    <div className="flex h-screen bg-gray-50 text-gray-800 overflow-hidden">
+      {/* Mobile Sidebar Backdrop */}
+      {mobileMenuOpen && (
+        <div
+          className="fixed inset-0 bg-black/50 backdrop-blur-xs z-30 md:hidden"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
+
       {/* Sidebar */}
       <aside
-        className={`${
-          sidebarOpen ? 'w-64' : 'w-20'
-        } bg-navy text-white transition-all duration-300 flex flex-col shrink-0 border-r border-navy-800 z-30`}
+        className={`fixed inset-y-0 left-0 md:static ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
+        } ${
+          sidebarOpen ? 'w-64' : 'md:w-20 w-64'
+        } bg-navy text-white transition-all duration-300 flex flex-col shrink-0 border-r border-navy-800 z-40`}
       >
         {/* Brand header */}
         <div className="h-16 flex items-center justify-between px-4 border-b border-navy-800">
@@ -182,10 +198,17 @@ const AdminLayout = () => {
           </Link>
           <button
             onClick={() => setSidebarOpen(!sidebarOpen)}
-            className="p-1 rounded text-gray-400 hover:text-white"
+            className="hidden md:inline-flex p-1 rounded text-gray-400 hover:text-white"
             title="Toggle Sidebar"
           >
             {sidebarOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+          </button>
+          <button
+            onClick={() => setMobileMenuOpen(false)}
+            className="md:hidden p-1 rounded text-gray-400 hover:text-white"
+            title="Close Menu"
+          >
+            <X className="w-5 h-5" />
           </button>
         </div>
 
@@ -311,11 +334,19 @@ const AdminLayout = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header */}
-        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-6 shrink-0">
-          <div className="flex items-center gap-2 text-sm text-gray-600">
-            <span>ONPHARNO Control Center</span>
-            <ChevronRight className="w-3.5 h-3.5 text-gray-400" />
-            <span className="font-medium text-charcoal capitalize">
+        <header className="h-16 bg-white border-b border-gray-200 flex items-center justify-between px-4 sm:px-6 shrink-0">
+          <div className="flex items-center gap-2 sm:gap-3 text-sm text-gray-600 min-w-0">
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(true)}
+              className="md:hidden p-1.5 -ml-1 rounded-lg text-gray-500 hover:text-charcoal hover:bg-gray-100"
+              aria-label="Open menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+            <span className="hidden sm:inline truncate">ONPHARNO Control Center</span>
+            <ChevronRight className="hidden sm:inline w-3.5 h-3.5 text-gray-400 shrink-0" />
+            <span className="font-semibold text-charcoal capitalize truncate">
               {location.pathname.replace('/admin', '').replace('/', '') || 'Dashboard'}
             </span>
           </div>
@@ -328,8 +359,10 @@ const AdminLayout = () => {
         </header>
 
         {/* Page Viewport */}
-        <main className="flex-1 overflow-y-auto p-6">
-          <Outlet />
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+          <AdminErrorBoundary resetKey={location.pathname}>
+            <Outlet />
+          </AdminErrorBoundary>
         </main>
       </div>
     </div>

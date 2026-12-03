@@ -70,19 +70,22 @@ const MediaAdmin = lazy(() => import('../pages/admin/MediaAdmin'));
 const UsersAdmin = lazy(() => import('../pages/admin/UsersAdmin'));
 
 const PageLoader = () => (
-  <div className="min-h-[50vh] flex items-center justify-center">
-    <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
+  <div className="fixed inset-0 z-50 bg-warm/85 backdrop-blur-xs flex flex-col items-center justify-center gap-4">
+    <div className="relative flex items-center justify-center w-14 h-14">
+      <div className="absolute inset-0 rounded-full border-4 border-primary/20" />
+      <div className="absolute inset-0 rounded-full border-4 border-primary border-t-transparent animate-spin" />
+      <div className="w-3 h-3 rounded-full bg-primary animate-pulse" />
+    </div>
+    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-charcoal/70 animate-pulse">
+      Loading...
+    </p>
   </div>
 );
 
 const ProtectedAdminRoute = ({ children }) => {
   const { isAuthenticated, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="h-screen flex items-center justify-center bg-gray-50">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    );
+    return <PageLoader />;
   }
   return isAuthenticated ? children : <Navigate to="/admin/login" replace />;
 };

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../api/client';
+import { useSettings } from '../../context/SettingsContext';
 import getImageUrl from '../../utils/imageUrl';
 import {
   Plus,
@@ -13,7 +15,8 @@ import {
   MoveUp,
   MoveDown,
   Eye,
-  EyeOff
+  EyeOff,
+  Clock
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Portal from '../../components/common/Portal';
@@ -35,9 +38,35 @@ const initialBannerState = {
 };
 
 const Banners = () => {
+  const queryClient = useQueryClient();
+  const { settings, refreshSettings } = useSettings();
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [slideSeconds, setSlideSeconds] = useState(8);
+  const [savingSpeed, setSavingSpeed] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (settings?.heroSlideIntervalSeconds !== undefined) {
+      setSlideSeconds(Number(settings.heroSlideIntervalSeconds));
+    }
+  }, [settings?.heroSlideIntervalSeconds]);
+
+  const handleSaveSpeed = async (secondsVal = slideSeconds) => {
+    const val = Math.min(60, Math.max(0, Number(secondsVal) || 0));
+    setSavingSpeed(true);
+    try {
+      await apiClient.put('/admin/banners/settings', { heroSlideIntervalSeconds: val });
+      setSlideSeconds(val);
+      await refreshSettings();
+      toast.success(val === 0 ? 'Auto-slide disabled (manual mode)' : `Hero slider speed set to ${val}s`);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update slider speed');
+    } finally {
+      setSavingSpeed(false);
+    }
+  };
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(initialBannerState);
   const [uploadingTarget, setUploadingTarget] = useState(null);
@@ -46,13 +75,16 @@ const Banners = () => {
 
   const fetchBanners = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await apiClient.get('/admin/banners');
       if (res.success && res.data) {
         setBanners(res.data.sort((a, b) => (a.order || 0) - (b.order || 0)));
       }
-    } catch {
-      toast.error('Failed to load hero banners from server');
+    } catch (err) {
+      const msg = err?.message || 'Failed to load hero banners from server';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -134,6 +166,7 @@ const Banners = () => {
         toast.success('New banner created!');
       }
       setIsModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['active-banners'] });
       fetchBanners();
     } catch (err) {
       toast.error(err.message || 'Failed to save banner');
@@ -148,8 +181,9 @@ const Banners = () => {
       toast.success('Banner deleted');
       setBanners(prev => prev.filter(b => b._id !== id));
       setDeleteConfirmId(null);
+      queryClient.invalidateQueries({ queryKey: ['active-banners'] });
     } catch (err) {
-      toast.error('Failed to delete banner');
+      toast.error(err?.message || 'Failed to delete banner');
     }
   };
 
@@ -158,9 +192,10 @@ const Banners = () => {
     try {
       await apiClient.put(`/admin/banners/${banner._id}`, { active: newActive });
       setBanners(prev => prev.map(b => b._id === banner._id ? { ...b, active: newActive } : b));
+      queryClient.invalidateQueries({ queryKey: ['active-banners'] });
       toast.success(`Banner slide ${newActive ? 'activated' : 'deactivated'}`);
-    } catch {
-      toast.error('Failed to update status');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update status');
     }
   };
 
@@ -179,9 +214,92 @@ const Banners = () => {
         </button>
       </div>
 
+      {/* Dynamic Hero Slider Speed Control */}
+      <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start sm:items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+            <Clock className="w-4 h-4" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-charcoal">Hero Slider Auto-Play Speed</p>
+            <p className="text-xs text-gray-500">
+              Controls how long each hero slide stays visible before transitioning (0 = manual only).
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            { label: '5s', val: 5 },
+            { label: '8s (Default)', val: 8 },
+            { label: '12s (Slow)', val: 12 },
+            { label: '15s', val: 15 },
+            { label: 'Manual', val: 0 },
+          ].map((preset) => (
+            <button
+              key={preset.val}
+              type="button"
+              disabled={savingSpeed}
+              onClick={() => handleSaveSpeed(preset.val)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                Number(slideSeconds) === preset.val
+                  ? 'bg-primary text-white border-primary'
+                  : 'bg-warm/50 text-gray-700 border-gray-200 hover:border-primary'
+              }`}
+            >
+              {preset.label}
+            </button>
+          ))}
+          <div className="flex items-center gap-1.5 ml-1">
+            <input
+              type="number"
+              min="0"
+              max="60"
+              value={slideSeconds}
+              onChange={(e) => setSlideSeconds(e.target.value)}
+              className="w-16 px-2.5 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-primary"
+              aria-label="Custom seconds"
+            />
+            <span className="text-xs text-gray-500">sec</span>
+            <button
+              type="button"
+              disabled={savingSpeed}
+              onClick={() => handleSaveSpeed(slideSeconds)}
+              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-navy text-white hover:bg-navy/90 disabled:opacity-60"
+            >
+              {savingSpeed ? 'Saving...' : 'Save'}
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 text-center text-gray-500 text-sm">Loading hero banner slides...</div>
+          <div className="p-6 space-y-4 animate-pulse">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="flex items-center gap-4">
+                <div className="w-10 h-6 bg-gray-200 rounded" />
+                <div className="w-14 h-10 bg-gray-200 rounded" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-48 bg-gray-200 rounded" />
+                  <div className="h-3 w-72 bg-gray-100 rounded" />
+                </div>
+                <div className="w-20 h-6 bg-gray-200 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="p-12 text-center text-gray-600 space-y-3">
+            <AlertCircle className="w-10 h-10 mx-auto text-red-400" />
+            <p className="text-sm font-semibold text-charcoal">Failed to load banners</p>
+            <p className="text-xs text-gray-500">{error}</p>
+            <button
+              type="button"
+              onClick={fetchBanners}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark"
+            >
+              Retry
+            </button>
+          </div>
         ) : banners.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <Image className="w-10 h-10 mx-auto text-gray-300 mb-2" />

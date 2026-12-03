@@ -53,6 +53,7 @@ const LIST_KEYS = { iconGrid: 'items', steps: 'items', imageCards: 'items', faq:
 const TEXT_KEYS = ['eyebrow', 'title', 'subtitle', 'body', 'image', 'ctaText', 'ctaLink', 'labelHeader', 'leftLabel', 'rightLabel'];
 
 const renderBlock = (b, { txt, has, arr }) => {
+  if (b?.hidden === true) return null;
   const listKey = LIST_KEYS[b.type];
   const hasContent = TEXT_KEYS.some((k) => has(b[k])) || (listKey ? arr(b[listKey]).length > 0 : false);
   if (!hasContent) return null;

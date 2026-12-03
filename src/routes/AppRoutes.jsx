@@ -70,8 +70,9 @@ const MediaAdmin = lazy(() => import('../pages/admin/MediaAdmin'));
 const UsersAdmin = lazy(() => import('../pages/admin/UsersAdmin'));
 
 const PageLoader = () => (
-  <div className="min-h-[50vh] flex items-center justify-center">
-    <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
+  <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
+    <div className="w-9 h-9 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+    <p className="text-xs font-medium text-gray-400 tracking-wide">Loading view...</p>
   </div>
 );
 

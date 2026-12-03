@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../api/client';
 import getImageUrl from '../../utils/imageUrl';
 import {
@@ -35,8 +36,10 @@ const initialBannerState = {
 };
 
 const Banners = () => {
+  const queryClient = useQueryClient();
   const [banners, setBanners] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState(initialBannerState);
@@ -46,13 +49,16 @@ const Banners = () => {
 
   const fetchBanners = async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await apiClient.get('/admin/banners');
       if (res.success && res.data) {
         setBanners(res.data.sort((a, b) => (a.order || 0) - (b.order || 0)));
       }
-    } catch {
-      toast.error('Failed to load hero banners from server');
+    } catch (err) {
+      const msg = err?.message || 'Failed to load hero banners from server';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -134,6 +140,7 @@ const Banners = () => {
         toast.success('New banner created!');
       }
       setIsModalOpen(false);
+      queryClient.invalidateQueries({ queryKey: ['active-banners'] });
       fetchBanners();
     } catch (err) {
       toast.error(err.message || 'Failed to save banner');
@@ -148,8 +155,9 @@ const Banners = () => {
       toast.success('Banner deleted');
       setBanners(prev => prev.filter(b => b._id !== id));
       setDeleteConfirmId(null);
+      queryClient.invalidateQueries({ queryKey: ['active-banners'] });
     } catch (err) {
-      toast.error('Failed to delete banner');
+      toast.error(err?.message || 'Failed to delete banner');
     }
   };
 
@@ -158,9 +166,10 @@ const Banners = () => {
     try {
       await apiClient.put(`/admin/banners/${banner._id}`, { active: newActive });
       setBanners(prev => prev.map(b => b._id === banner._id ? { ...b, active: newActive } : b));
+      queryClient.invalidateQueries({ queryKey: ['active-banners'] });
       toast.success(`Banner slide ${newActive ? 'activated' : 'deactivated'}`);
-    } catch {
-      toast.error('Failed to update status');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to update status');
     }
   };
 
@@ -181,7 +190,32 @@ const Banners = () => {
 
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 text-center text-gray-500 text-sm">Loading hero banner slides...</div>
+          <div className="p-6 space-y-4 animate-pulse">
+            {[...Array(4)].map((_, i) => (
+              <div key={i} className="flex items-center gap-4">
+                <div className="w-10 h-6 bg-gray-200 rounded" />
+                <div className="w-14 h-10 bg-gray-200 rounded" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-48 bg-gray-200 rounded" />
+                  <div className="h-3 w-72 bg-gray-100 rounded" />
+                </div>
+                <div className="w-20 h-6 bg-gray-200 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="p-12 text-center text-gray-600 space-y-3">
+            <AlertCircle className="w-10 h-10 mx-auto text-red-400" />
+            <p className="text-sm font-semibold text-charcoal">Failed to load banners</p>
+            <p className="text-xs text-gray-500">{error}</p>
+            <button
+              type="button"
+              onClick={fetchBanners}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark"
+            >
+              Retry
+            </button>
+          </div>
         ) : banners.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <Image className="w-10 h-10 mx-auto text-gray-300 mb-2" />

@@ -32,10 +32,10 @@ const Home = () => {
   const { settings } = useSettings();
 
   // Fetch Active Banners from CMS
-  const { data: bannersData } = useQuery({
+  const { data: bannersData, isLoading: bannersLoading } = useQuery({
     queryKey: ['active-banners'],
     queryFn: async () => {
-      const res = await apiClient.get('/banners/active');
+      const res = await apiClient.get('/banners');
       return res.data || [];
     },
   });
@@ -80,76 +80,10 @@ const Home = () => {
   const blogs = blogsData || [];
   const homeSections = homeSectionsData || [];
 
-  // 1A. Hero 4-5 Banners (as per doc)
-  const fallbackBanners = [
-    {
-      eyebrow: 'SCIENCE-DRIVEN HEALTHCARE SOLUTIONS',
-      title: 'Your Trusted Partner for Healthcare Innovation & Manufacturing.',
-      subtitle:
-        'From market-ready formulations to custom product development, ONPHARNO partners with businesses to build high-quality pharmaceutical and nutraceutical solutions for modern markets.',
-      cta1Text: 'Explore Our Products',
-      cta1Link: '/products',
-      cta2Text: 'Partner With Us',
-      cta2Link: '/partner/global-partnerships',
-      imageDesktop: '/images/hero-banner-1.jpg',
-      imageMobile: '/images/hero-banner-1.jpg',
-      badge: 'Science-Driven Healthcare Solutions',
-    },
-    {
-      eyebrow: 'PRIVATE LABEL SOLUTIONS',
-      title: 'Your Brand. Our Healthcare Expertise.',
-      subtitle:
-        'Build your pharmaceutical or nutraceutical portfolio with the support of ONPHARNO—from product selection and formulation to manufacturing and packaging.',
-      cta1Text: 'Explore Private Label',
-      cta1Link: '/partner/distribution-partnerships',
-      cta2Text: '',
-      cta2Link: '',
-      imageDesktop: '/images/hero-banner-2.jpg',
-      imageMobile: '/images/hero-banner-2.jpg',
-      badge: 'Private Label Solutions',
-    },
-    {
-      eyebrow: 'CONTRACT MANUFACTURING',
-      title: 'From Product Requirement to Commercial Reality.',
-      subtitle:
-        'Structured manufacturing solutions designed to support healthcare businesses with quality-focused processes and flexible product opportunities.',
-      cta1Text: 'Discuss Manufacturing',
-      cta1Link: '/capabilities/manufacturing',
-      cta2Text: '',
-      cta2Link: '',
-      imageDesktop: '/images/hero-banner-3.jpg',
-      imageMobile: '/images/hero-banner-3.jpg',
-      badge: 'Contract Manufacturing',
-    },
-    {
-      eyebrow: 'CUSTOM PRODUCT DEVELOPMENT',
-      title: "Have an Idea? Let's Build the Right Product.",
-      subtitle:
-        'Turn a market opportunity into a defined healthcare solution through formulation development, format selection and commercial product planning.',
-      cta1Text: 'Start Your Product Journey',
-      cta1Link: '/contact',
-      cta2Text: '',
-      cta2Link: '',
-      imageDesktop: '/images/facility-highlights.jpg',
-      imageMobile: '/images/facility-highlights.jpg',
-      badge: 'Product Development',
-    },
-    {
-      eyebrow: 'GLOBAL BUSINESS',
-      title: 'Building Healthcare Partnerships Beyond Borders.',
-      subtitle:
-        'Explore product, private-label, manufacturing and distribution opportunities designed around your market.',
-      cta1Text: 'Explore Global Partnerships',
-      cta1Link: '/partner/global-partnerships',
-      cta2Text: '',
-      cta2Link: '',
-      imageDesktop: '/images/export-cargo.jpg',
-      imageMobile: '/images/world-map.png',
-      badge: 'Global Partnerships',
-    },
-  ];
-
-  const activeBanners = banners.length > 0 ? banners : fallbackBanners;
+  const activeBanners = banners
+    .filter((b) => b.active !== false)
+    .slice()
+    .sort((a, b) => (a.order || 0) - (b.order || 0));
   const current = activeBanners[currentBanner] || activeBanners[0];
 
   const getBannerImage = (b, isMobile = false) => {
@@ -738,8 +672,20 @@ const Home = () => {
         }}
       />
 
-      {/* 1A. HERO - 4-5 Banners */}
-      {current && (
+      {/* 1A. HERO - Admin-managed Banners */}
+      {bannersLoading ? (
+        <section className="relative w-full bg-navy min-h-[580px] sm:min-h-[620px] lg:h-[660px] flex items-center">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full space-y-5 animate-pulse">
+            <div className="h-4 w-48 bg-white/15 rounded" />
+            <div className="h-12 w-3/4 max-w-2xl bg-white/15 rounded-lg" />
+            <div className="h-5 w-2/3 max-w-xl bg-white/10 rounded" />
+            <div className="flex gap-3 pt-2">
+              <div className="h-11 w-40 bg-primary/40 rounded-lg" />
+              <div className="h-11 w-40 bg-white/15 rounded-lg" />
+            </div>
+          </div>
+        </section>
+      ) : current && (
         <section
           className="relative w-full overflow-hidden bg-navy min-h-[580px] sm:min-h-[620px] lg:h-[660px] flex items-center select-none"
           onTouchStart={onTouchStart}

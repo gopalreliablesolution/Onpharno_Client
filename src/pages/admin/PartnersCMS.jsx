@@ -58,33 +58,42 @@ const PartnersCMS = () => {
   const [form, setForm] = useState({ global: DEFAULTS.global, distribution: DEFAULTS.distribution });
   const [records, setRecords] = useState({ global: null, distribution: null });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [saving, setSaving] = useState('');
   const [uploading, setUploading] = useState(false);
   const [tab, setTab] = useState('global');
 
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiClient.get('/admin/sections');
+      const all = res.data || [];
+      const recs = { global: all.find((s) => s.key === 'partner_global'), distribution: all.find((s) => s.key === 'partner_distribution') };
+      setRecords(recs);
+      setForm({
+        global: { ...DEFAULTS.global, ...(recs.global?.content || {}) },
+        distribution: { ...DEFAULTS.distribution, ...(recs.distribution?.content || {}) },
+      });
+    } catch (err) {
+      const msg = err?.message || 'Failed to load partner content';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const load = async () => {
-      try {
-        const res = await apiClient.get('/admin/sections');
-        const all = res.data || [];
-        const recs = { global: all.find((s) => s.key === 'partner_global'), distribution: all.find((s) => s.key === 'partner_distribution') };
-        setRecords(recs);
-        setForm({
-          global: { ...DEFAULTS.global, ...(recs.global?.content || {}) },
-          distribution: { ...DEFAULTS.distribution, ...(recs.distribution?.content || {}) },
-        });
-      } catch { toast.error('Failed to load partner content'); }
-      finally { setLoading(false); }
-    };
     load();
   }, []);
 
   const set = (group, key, value) => setForm((p) => ({ ...p, [group]: { ...p[group], [key]: value } }));
   const setArr = (group, key, arr) => setForm((p) => ({ ...p, [group]: { ...p[group], [key]: arr } }));
   const setArrItem = (group, key, idx, prop, value) => setForm((p) => {
-    const next = [...p[group][key]];
+    const next = [...(p[group][key] || [])];
     next[idx] = { ...next[idx], [prop]: value };
-    return setArr(group, key, next);
+    return { ...p, [group]: { ...p[group], [key]: next } };
   });
 
   const uploadImage = async (e) => {
@@ -120,16 +129,42 @@ const PartnersCMS = () => {
     finally { setSaving(''); }
   };
 
-  if (loading) return <div className="text-sm text-gray-500">Loading partner content...</div>;
+  if (loading) {
+    return (
+      <div className="space-y-6 animate-pulse">
+        <div className="h-8 w-56 bg-gray-200 rounded-lg" />
+        <div className="bg-white rounded-2xl border border-gray-200 p-6 space-y-4">
+          <div className="h-4 w-32 bg-gray-200 rounded" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="h-10 bg-gray-100 rounded-lg" />
+            <div className="h-10 bg-gray-100 rounded-lg" />
+          </div>
+          <div className="h-24 bg-gray-100 rounded-lg" />
+        </div>
+      </div>
+    );
+  }
 
-  const g = form[group];
+  if (error) {
+    return (
+      <div className="bg-white rounded-2xl border border-red-200 p-10 text-center space-y-3">
+        <p className="text-sm font-semibold text-charcoal">Failed to load partner content</p>
+        <p className="text-xs text-gray-500">{error}</p>
+        <button type="button" onClick={load} className="px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark">
+          Retry
+        </button>
+      </div>
+    );
+  }
+
+  const g = form[tab] || DEFAULTS[tab];
   const field = (key, label, type = 'text') => (
     <div key={key} className={type === 'textarea' ? 'sm:col-span-2' : ''}>
       <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">{label}</label>
       {type === 'textarea' ? (
-        <textarea rows={3} value={g[key] ?? ''} onChange={(e) => set(group, key, e.target.value)} className="w-full p-2 border rounded-lg text-xs resize-y" />
+        <textarea rows={3} value={g[key] ?? ''} onChange={(e) => set(tab, key, e.target.value)} className="w-full p-2 border rounded-lg text-xs resize-y" />
       ) : (
-        <input type="text" value={g[key] ?? ''} onChange={(e) => set(group, key, e.target.value)} className="w-full p-2 border rounded-lg text-xs" />
+        <input type="text" value={g[key] ?? ''} onChange={(e) => set(tab, key, e.target.value)} className="w-full p-2 border rounded-lg text-xs" />
       )}
     </div>
   );
@@ -137,7 +172,7 @@ const PartnersCMS = () => {
     <div className="space-y-2 p-3 bg-gray-50 rounded-xl border border-gray-200">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold text-charcoal uppercase">{label}</span>
-        <button type="button" onClick={() => setArr(group, key, [...g[key], fields.reduce((o, f) => ({ ...o, [f.key]: '' }), {})])} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"><Plus className="w-3 h-3" /> Add</button>
+        <button type="button" onClick={() => setArr(tab, key, [...(g[key] || []), fields.reduce((o, f) => ({ ...o, [f.key]: '' }), {})])} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"><Plus className="w-3 h-3" /> Add</button>
       </div>
       {(g[key] || []).map((item, idx) => (
         <div key={idx} className="p-3 bg-white rounded-xl border border-gray-200 space-y-2">
@@ -145,13 +180,13 @@ const PartnersCMS = () => {
             <div key={f.key}>
               <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">{f.label}</label>
               {f.type === 'textarea' ? (
-                <textarea rows={2} value={item[f.key] ?? ''} onChange={(e) => setArrItem(group, key, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs resize-y" />
+                <textarea rows={2} value={item[f.key] ?? ''} onChange={(e) => setArrItem(tab, key, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs resize-y" />
               ) : (
-                <input type="text" value={item[f.key] ?? ''} onChange={(e) => setArrItem(group, key, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs" />
+                <input type="text" value={item[f.key] ?? ''} onChange={(e) => setArrItem(tab, key, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs" />
               )}
             </div>
           ))}
-          <button type="button" onClick={() => setArr(group, key, g[key].filter((_, i) => i !== idx))} className="text-gray-400 hover:text-red-500" title="Remove"><Trash2 className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={() => setArr(tab, key, (g[key] || []).filter((_, i) => i !== idx))} className="text-gray-400 hover:text-red-500" title="Remove"><Trash2 className="w-3.5 h-3.5" /></button>
         </div>
       ))}
     </div>
@@ -164,8 +199,8 @@ const PartnersCMS = () => {
           <h1 className="text-2xl font-bold text-charcoal">Partner Pages (CMS)</h1>
           <p className="text-xs text-gray-500 mt-1">Manage Global Partnerships and Distribution Partnerships. Empty fields are hidden on the site.</p>
         </div>
-        <button onClick={() => save(group)} disabled={saving === group} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark disabled:opacity-60 self-start">
-          <Save className="w-3.5 h-3.5" /> {saving === group ? 'Saving...' : 'Save Page'}
+        <button onClick={() => save(tab)} disabled={saving === tab} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark disabled:opacity-60 self-start">
+          <Save className="w-3.5 h-3.5" /> {saving === tab ? 'Saving...' : 'Save Page'}
         </button>
       </div>
 
@@ -183,21 +218,21 @@ const PartnersCMS = () => {
           {field('title2', 'Heading Line 2')}
           {field('subtitle', 'Paragraph', 'textarea')}
         </div>
-        {group === 'global' && (
+        {tab === 'global' && (
           <div className="space-y-2 p-3 bg-warm/40 rounded-xl border">
             <div className="flex items-center justify-between">
               <span className="text-xs font-semibold text-gray-700">World Map Image</span>
               <label className={`inline-flex items-center gap-1 text-xs font-semibold text-primary cursor-pointer ${uploading ? 'opacity-50' : ''}`}><Upload className="w-3.5 h-3.5" /> Upload<input type="file" accept="image/*" onChange={uploadImage} className="hidden" disabled={uploading} /></label>
             </div>
-            <input type="text" value={g.image || ''} onChange={(e) => set(group, 'image', e.target.value)} className="w-full p-2 border rounded-lg text-xs font-mono" />
+            <input type="text" value={g.image || ''} onChange={(e) => set(tab, 'image', e.target.value)} className="w-full p-2 border rounded-lg text-xs font-mono" />
             {g.image && <img src={getImageUrl(g.image)} alt="Preview" className="h-20 w-32 object-contain rounded border" onError={(e) => { e.target.onerror = null; e.target.style.display = 'none'; }} />}
           </div>
         )}
-        {group === 'global' && field('ctaText', 'Hero Button Text')}
-        {group === 'global' && field('ctaLink', 'Hero Button Link')}
+        {tab === 'global' && field('ctaText', 'Hero Button Text')}
+        {tab === 'global' && field('ctaLink', 'Hero Button Link')}
       </div>
 
-      {group === 'global' ? (
+      {tab === 'global' ? (
         <>
           <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
             <h2 className="font-bold text-sm text-charcoal">Global Footprint</h2>
@@ -226,7 +261,7 @@ const PartnersCMS = () => {
             {field('leftTitle', 'Heading')}
             <div>
               <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">List items (one per line)</label>
-              <textarea rows={6} value={(g.leftItems || []).join('\n')} onChange={(e) => set(group, 'leftItems', e.target.value.split('\n').map((x) => x.trim()).filter(Boolean))} className="w-full p-2 border rounded-lg text-xs resize-y" />
+              <textarea rows={6} value={(g.leftItems || []).join('\n')} onChange={(e) => set(tab, 'leftItems', e.target.value.split('\n').map((x) => x.trim()).filter(Boolean))} className="w-full p-2 border rounded-lg text-xs resize-y" />
             </div>
           </div>
           <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">

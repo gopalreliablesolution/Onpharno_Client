@@ -29,6 +29,7 @@ const initialCategoryState = {
 const Categories = () => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('all'); // all, health_category, dosage_form
   const [search, setSearch] = useState('');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -40,13 +41,16 @@ const Categories = () => {
 
   const fetchCategories = async () => {
     setLoading(true);
+    setError('');
     try {
-      const res = await apiClient.get('/admin/categories');
+      const res = await apiClient.get('/admin/categories?limit=200');
       if (res.success && res.data) {
         setCategories(res.data.sort((a, b) => (a.order || 0) - (b.order || 0)));
       }
     } catch (err) {
-      toast.error('Failed to load categories');
+      const msg = err?.message || 'Failed to load categories';
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -133,8 +137,9 @@ const Categories = () => {
       toast.success('Category deleted');
       setCategories(prev => prev.filter(c => c._id !== id));
       setDeleteConfirmId(null);
-    } catch {
-      toast.error('Failed to delete category');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to delete category');
+      setDeleteConfirmId(null);
     }
   };
 
@@ -215,7 +220,32 @@ const Categories = () => {
       {/* Table */}
       <div className="bg-white rounded-2xl border border-gray-200 overflow-hidden shadow-sm">
         {loading ? (
-          <div className="p-12 text-center text-gray-500 text-sm">Loading categories...</div>
+          <div className="p-6 space-y-4 animate-pulse">
+            {[...Array(5)].map((_, i) => (
+              <div key={i} className="flex items-center gap-4">
+                <div className="w-8 h-5 bg-gray-200 rounded" />
+                <div className="w-10 h-10 bg-gray-200 rounded-lg" />
+                <div className="flex-1 space-y-2">
+                  <div className="h-4 w-44 bg-gray-200 rounded" />
+                  <div className="h-3 w-64 bg-gray-100 rounded" />
+                </div>
+                <div className="w-24 h-6 bg-gray-200 rounded-full" />
+              </div>
+            ))}
+          </div>
+        ) : error ? (
+          <div className="p-12 text-center text-gray-600 space-y-3">
+            <AlertCircle className="w-10 h-10 mx-auto text-red-400" />
+            <p className="text-sm font-semibold text-charcoal">Failed to load categories</p>
+            <p className="text-xs text-gray-500">{error}</p>
+            <button
+              type="button"
+              onClick={fetchCategories}
+              className="px-4 py-2 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark"
+            >
+              Retry
+            </button>
+          </div>
         ) : filteredCategories.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <Layers className="w-10 h-10 mx-auto text-gray-300 mb-2" />
@@ -247,8 +277,15 @@ const Categories = () => {
                       />
                     </td>
                     <td className="p-4">
-                      <span className="font-semibold text-charcoal block">{c.name}</span>
-                      {c.description && <span className="text-xs text-gray-400 line-clamp-1">{c.description}</span>}
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-charcoal">{c.name}</span>
+                        {typeof c.productCount === 'number' && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-gray-100 text-gray-600">
+                            {c.productCount} {c.productCount === 1 ? 'product' : 'products'}
+                          </span>
+                        )}
+                      </div>
+                      {c.description && <span className="text-xs text-gray-400 line-clamp-1 block mt-0.5">{c.description}</span>}
                     </td>
                     <td className="p-4">
                       <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-full ${

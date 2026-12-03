@@ -10,7 +10,7 @@ import {
   buildDefaultProductPageBlocks,
   syncProductSubmenuItem,
 } from '../../utils/productPageTemplate';
-import { Save, Plus, Trash2, ChevronDown, Upload, ArrowUp, ArrowDown, Layers, X, ExternalLink } from 'lucide-react';
+import { Save, Plus, Trash2, ChevronDown, Upload, ArrowUp, ArrowDown, Layers, X, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Portal from '../../components/common/Portal';
 
@@ -137,10 +137,11 @@ const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products',
         }
         if (isProductsMode) {
           const prefix = `${keyPrefix}_`;
+          const RESERVED_NON_PAGE_KEYS = new Set(['detail_labels']);
           for (const rec of all) {
             if (rec.pageKey === pageKey && rec.key?.startsWith(prefix)) {
               const k = rec.key.slice(prefix.length);
-              if (!nextPages[k]) {
+              if (!nextPages[k] && !RESERVED_NON_PAGE_KEYS.has(k)) {
                 const urlSlug = rec.content?.slug || k.replace(/_/g, '-');
                 const label = rec.content?.title || rec.name?.replace(/^Products Pages:\s*/i, '') || k;
                 nextPages[k] = {
@@ -442,12 +443,32 @@ const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products',
                 {blocks.map((block, bi) => {
                   const def = BLOCK_TYPES[block.type] || { label: block.type, fields: [] };
                   return (
-                    <div key={bi} className="rounded-2xl border border-gray-200 bg-gray-50/70 p-4 space-y-3">
+                    <div key={bi} className={`rounded-2xl border p-4 space-y-3 transition-opacity ${block.hidden ? 'border-dashed border-gray-300 bg-gray-100/70 opacity-75' : 'border-gray-200 bg-gray-50/70'}`}>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-charcoal uppercase bg-white border border-gray-200 rounded-lg px-2 py-1">
-                          <Layers className="w-3 h-3 text-primary" /> {bi + 1}. {def.label}
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-charcoal uppercase bg-white border border-gray-200 rounded-lg px-2 py-1">
+                            <Layers className="w-3 h-3 text-primary" /> {bi + 1}. {def.label}
+                          </span>
+                          {block.hidden && (
+                            <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-gray-200 text-gray-600">
+                              Hidden on site
+                            </span>
+                          )}
+                        </div>
                         <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setBlockField(page, bi, 'hidden', !block.hidden)}
+                            title={block.hidden ? 'Unhide block on site' : 'Hide block on site'}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition-colors ${
+                              block.hidden
+                                ? 'bg-white text-gray-600 border-gray-200 hover:border-primary hover:text-primary'
+                                : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'
+                            }`}
+                          >
+                            {block.hidden ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
+                            <span>{block.hidden ? 'Hidden' : 'Visible'}</span>
+                          </button>
                           <button type="button" onClick={() => moveBlock(page, bi, -1)} title="Move up" className="p-1.5 text-gray-400 hover:text-primary"><ArrowUp className="w-3.5 h-3.5" /></button>
                           <button type="button" onClick={() => moveBlock(page, bi, 1)} title="Move down" className="p-1.5 text-gray-400 hover:text-primary"><ArrowDown className="w-3.5 h-3.5" /></button>
                           <button type="button" onClick={() => removeBlock(page, bi)} title="Remove block" className="p-1.5 text-gray-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></button>

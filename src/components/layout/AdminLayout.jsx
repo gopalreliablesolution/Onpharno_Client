@@ -115,7 +115,7 @@ const AdminLayout = () => {
       .map((i) => ({
         name: i.title,
         url: i.url,
-        adminPath: ADMIN_PATH_BY_URL[i.url] || '/admin/about-story',
+        adminPath: ADMIN_PATH_BY_URL[i.url] || (i.url?.startsWith('/products/') ? '/admin/products-pages' : '/admin/about-story'),
         section: SECTION_BY_URL[i.url] || '',
         page: PAGE_BY_URL[i.url] || '',
       })),

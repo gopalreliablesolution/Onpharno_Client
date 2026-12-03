@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import SEO from '../../components/common/SEO';
+import ProductPage from '../../components/common/ProductPage';
 import apiClient from '../../api/client';
 import useProductLabels from '../../hooks/useProductLabels';
 import { ArrowLeft, CheckCircle2, ShieldCheck, Mail, Send, Package, Layers } from 'lucide-react';
@@ -10,6 +11,7 @@ const ProductDetail = () => {
   const { slug } = useParams();
   const L = useProductLabels();
   const [product, setProduct] = useState(null);
+  const [cmsPageSection, setCmsPageSection] = useState(null);
   const [loading, setLoading] = useState(true);
   const [showEnquiry, setShowEnquiry] = useState(false);
   const [enquiryForm, setEnquiryForm] = useState({
@@ -25,12 +27,34 @@ const ProductDetail = () => {
   useEffect(() => {
     const fetchProduct = async () => {
       setLoading(true);
+      setCmsPageSection(null);
       try {
         const res = await apiClient.get(`/products/${slug}`);
         if (res.success && res.data) {
           setProduct(res.data);
+          return;
         }
       } catch (err) {
+        // Check if slug corresponds to a dynamic Product Submenu Page (prod_<slug>)
+        try {
+          const secRes = await apiClient.get('/pages/products/sections');
+          const sections = secRes?.data || [];
+          const normalized = (slug || '').toLowerCase().replace(/-/g, '_');
+          const matched = sections.find(
+            (s) =>
+              s &&
+              s.visible !== false &&
+              (s.key === `prod_${normalized}` || s.key === `prod_${slug}` || s.content?.slug === slug)
+          );
+          if (matched) {
+            setCmsPageSection(matched);
+            setProduct(null);
+            return;
+          }
+        } catch {
+          // ignore section lookup error and fall back
+        }
+
         // Fallback mockup with real packaging image
         const imgSlug = slug ? slug.toLowerCase().replace(/[^a-z0-9]+/g, '-') : 'multivitamin-gummies';
         const possibleImg = `/uploads/products/${imgSlug}.jpg`;
@@ -79,6 +103,18 @@ const ProductDetail = () => {
       setSubmitting(false);
     }
   };
+
+  if (cmsPageSection) {
+    const pageTitle = cmsPageSection.content?.title || cmsPageSection.name?.replace(/^Products Pages:\s*/i, '') || 'ONPHARNO';
+    return (
+      <ProductPage
+        sectionKey={cmsPageSection.key}
+        defaults={cmsPageSection.content || { blocks: [] }}
+        seoTitle={`${pageTitle} - ONPHARNO`}
+        seoDescription={`Explore ${pageTitle} capabilities and formulations with ONPHARNO.`}
+      />
+    );
+  }
 
   if (loading) {
     return (

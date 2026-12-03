@@ -1,9 +1,18 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../api/client';
 import getImageUrl from '../../utils/imageUrl';
 import DEFAULTS from '../../data/productPageDefaults.json';
-import { Save, Plus, Trash2, ChevronDown, Upload, ArrowUp, ArrowDown, Layers } from 'lucide-react';
+import {
+  toUrlSlug,
+  toSectionKeySuffix,
+  buildDefaultProductPageBlocks,
+  syncProductSubmenuItem,
+} from '../../utils/productPageTemplate';
+import { Save, Plus, Trash2, ChevronDown, Upload, ArrowUp, ArrowDown, Layers, X, ExternalLink } from 'lucide-react';
 import toast from 'react-hot-toast';
+import Portal from '../../components/common/Portal';
 
 const PAGES = {
   liquid_filled: { label: '3A Liquid-Filled Capsule Manufacturing', description: 'Featured section, development flow, fill possibilities, comparison, why ONPHARNO, applications and FAQ.' },
@@ -80,28 +89,73 @@ const BLOCK_TYPES = {
 
 const clone = (o) => JSON.parse(JSON.stringify(o));
 
-const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products', keyPrefix = 'prod', heading = 'Products Pages (CMS)', subheading = '3A–3D plus capsule technology pages. Add/reorder blocks; empty fields are hidden on site.' }) => {
+const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products', keyPrefix = 'prod', heading = 'Products Pages (CMS)', subheading = '3A–3D plus capsule technology and custom product submenu pages. Add/reorder blocks; empty fields are hidden on site.' }) => {
+  const isProductsMode = pageKey === 'products';
+  const queryClient = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const [pageMap, setPageMap] = useState(() => ({ ...pages }));
   const [data, setData] = useState(() => Object.fromEntries(Object.entries(pages).map(([k]) => [k, clone(defaults[k])])));
   const [ids, setIds] = useState({});
-  const [open, setOpen] = useState(null);
+  const [open, setOpen] = useState(() => searchParams.get('open') || null);
   const [saved, setSaved] = useState({});
   const [uploadingKey, setUploadingKey] = useState('');
   const [newType, setNewType] = useState({});
+  const [categories, setCategories] = useState([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const [newPageForm, setNewPageForm] = useState({
+    categoryId: '',
+    title: '',
+    slug: '',
+    type: 'dosage_form',
+    addToMenu: true,
+  });
+
+  React.useEffect(() => {
+    const openParam = searchParams.get('open');
+    if (openParam) setOpen(openParam);
+  }, [searchParams]);
 
   React.useEffect(() => {
     const load = async () => {
       try {
-        const res = await apiClient.get('/admin/sections');
-        const all = res.data || [];
-        const next = { ...data };
+        const requests = [apiClient.get('/admin/sections')];
+        if (isProductsMode) requests.push(apiClient.get('/admin/categories?limit=200'));
+        const [secRes, catRes] = await Promise.all(requests);
+        const all = secRes?.data || [];
+        if (catRes?.data) setCategories(catRes.data);
+
+        const nextPages = { ...pages };
+        const next = Object.fromEntries(Object.entries(pages).map(([k]) => [k, clone(defaults[k])]));
         const nextIds = {};
         for (const k of Object.keys(pages)) {
           const rec = all.find((s) => s.key === `${keyPrefix}_${k}`);
           if (rec) {
             nextIds[k] = rec._id;
-            next[k] = { blocks: rec.content?.blocks || clone(defaults[k].blocks) };
+            next[k] = { ...(rec.content || {}), blocks: rec.content?.blocks || clone(defaults[k].blocks) };
           }
         }
+        if (isProductsMode) {
+          const prefix = `${keyPrefix}_`;
+          for (const rec of all) {
+            if (rec.pageKey === pageKey && rec.key?.startsWith(prefix)) {
+              const k = rec.key.slice(prefix.length);
+              if (!nextPages[k]) {
+                const urlSlug = rec.content?.slug || k.replace(/_/g, '-');
+                const label = rec.content?.title || rec.name?.replace(/^Products Pages:\s*/i, '') || k;
+                nextPages[k] = {
+                  label,
+                  description: `Custom Product Submenu Page • /products/${urlSlug}`,
+                  isCustom: true,
+                  slug: urlSlug,
+                };
+                nextIds[k] = rec._id;
+                next[k] = { ...(rec.content || {}), blocks: rec.content?.blocks || [] };
+              }
+            }
+          }
+        }
+        setPageMap(nextPages);
         setData(next);
         setIds(nextIds);
       } catch { /* keep defaults */ }
@@ -160,10 +214,17 @@ const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products',
   const save = async (page) => {
     setSaved((s) => ({ ...s, [page]: 'saving' }));
     try {
-      const blocks = data[page].blocks || [];
+      const blocks = data[page]?.blocks || [];
+      const cfg = pageMap[page] || {};
+      const content = {
+        ...(data[page] || {}),
+        ...(cfg.slug ? { slug: cfg.slug } : {}),
+        ...(cfg.isCustom ? { title: cfg.label } : {}),
+        blocks,
+      };
       const payload = {
-        pageKey, key: `${keyPrefix}_${page}`, name: `${heading.replace(' (CMS)', '')}: ${pages[page].label}`,
-        type: 'Page Content', title: '', subtitle: '', image: '', content: { blocks }, visible: true,
+        pageKey, key: `${keyPrefix}_${page}`, name: `${heading.replace(' (CMS)', '')}: ${cfg.label || page}`,
+        type: 'Page Content', title: '', subtitle: '', image: '', content, visible: true,
       };
       if (ids[page]) await apiClient.put(`/admin/sections/${ids[page]}`, payload);
       else {
@@ -173,6 +234,95 @@ const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products',
       toast.success('Saved');
       setSaved((s) => ({ ...s, [page]: 'saved' }));
     } catch { toast.error('Failed to save'); setSaved((s) => ({ ...s, [page]: 'error' })); }
+  };
+
+  const handleCreateCustomPage = async (e) => {
+    e.preventDefault();
+    const title = newPageForm.title.trim();
+    if (!title) {
+      toast.error('Page title is required');
+      return;
+    }
+    const slug = toUrlSlug(newPageForm.slug || title);
+    const suffix = toSectionKeySuffix(slug);
+    if (!slug || !suffix) {
+      toast.error('Valid URL slug is required');
+      return;
+    }
+    if (pageMap[suffix]) {
+      toast.error('A product page with this slug already exists');
+      setOpen(suffix);
+      setCreateOpen(false);
+      return;
+    }
+
+    setCreating(true);
+    try {
+      const blocks = buildDefaultProductPageBlocks(title, newPageForm.type, slug);
+      const content = { slug, title, type: newPageForm.type, blocks };
+      const payload = {
+        pageKey,
+        key: `${keyPrefix}_${suffix}`,
+        name: `Products Pages: ${title}`,
+        type: 'Page Content',
+        title: '',
+        subtitle: '',
+        image: '',
+        content,
+        visible: true,
+      };
+      const res = await apiClient.post('/admin/sections', payload);
+      if (newPageForm.addToMenu) {
+        await syncProductSubmenuItem(title, `/products/${slug}`);
+        queryClient.invalidateQueries({ queryKey: ['site-menus'] });
+      }
+      setPageMap((prev) => ({
+        ...prev,
+        [suffix]: {
+          label: title,
+          description: `Custom Product Submenu Page • /products/${slug}`,
+          isCustom: true,
+          slug,
+        },
+      }));
+      setData((prev) => ({ ...prev, [suffix]: content }));
+      if (res?.data?._id) setIds((prev) => ({ ...prev, [suffix]: res.data._id }));
+      setOpen(suffix);
+      setCreateOpen(false);
+      setNewPageForm({ categoryId: '', title: '', slug: '', type: 'dosage_form', addToMenu: true });
+      toast.success('Product submenu page created & seeded with default blocks!');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to create product page');
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const handleDeleteCustomPage = async (page) => {
+    const id = ids[page];
+    if (!id) return;
+    try {
+      await apiClient.delete(`/admin/sections/${id}`);
+      setPageMap((prev) => {
+        const next = { ...prev };
+        delete next[page];
+        return next;
+      });
+      setData((prev) => {
+        const next = { ...prev };
+        delete next[page];
+        return next;
+      });
+      setIds((prev) => {
+        const next = { ...prev };
+        delete next[page];
+        return next;
+      });
+      if (open === page) setOpen(null);
+      toast.success('Custom product page deleted');
+    } catch (err) {
+      toast.error(err?.message || 'Failed to delete page');
+    }
   };
 
   const Field = ({ f, value, onChange, uploadProps }) => {
@@ -218,26 +368,67 @@ const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products',
 
   return (
     <div className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-charcoal">{heading}</h1>
-        <p className="text-xs text-gray-500 mt-1">{subheading}</p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-charcoal">{heading}</h1>
+          <p className="text-xs text-gray-500 mt-1">{subheading}</p>
+        </div>
+        {isProductsMode && (
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex items-center gap-1.5 bg-primary text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-md hover:bg-primary-dark transition-all self-start sm:self-auto"
+          >
+            <Plus className="w-4 h-4" /> New Product Submenu Page
+          </button>
+        )}
       </div>
 
-      {Object.entries(pages).map(([page, cfg]) => {
-        const blocks = data[page].blocks || [];
+      {Object.entries(pageMap).map(([page, cfg]) => {
+        const blocks = data[page]?.blocks || [];
         return (
           <div key={page} className="bg-white rounded-2xl border border-gray-200 shadow-sm">
             <div className="flex items-center justify-between gap-3 p-5 border-b">
               <button type="button" onClick={() => setOpen(open === page ? null : page)} className="flex items-center gap-2 text-left flex-1">
                 <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${open === page ? 'rotate-180' : ''}`} />
                 <div>
-                  <h2 className="font-bold text-sm text-charcoal">{cfg.label}</h2>
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-bold text-sm text-charcoal">{cfg.label}</h2>
+                    {cfg.isCustom && (
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-primary/10 text-primary">
+                        Custom / Category Page
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-gray-400">{cfg.description}</p>
                 </div>
               </button>
-              <button onClick={() => save(page)} disabled={saved[page] === 'saving'} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark disabled:opacity-60 shrink-0">
-                <Save className="w-3.5 h-3.5" /> {saved[page] === 'saving' ? 'Saving...' : 'Save'}
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                {cfg.isCustom && cfg.slug && (
+                  <a
+                    href={`/products/${cfg.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="p-2 text-gray-400 hover:text-primary rounded-lg hover:bg-primary/5"
+                    title="View live page"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                )}
+                {cfg.isCustom && ids[page] && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCustomPage(page)}
+                    className="p-2 text-gray-400 hover:text-red-500 rounded-lg hover:bg-red-50"
+                    title="Delete custom page"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                <button onClick={() => save(page)} disabled={saved[page] === 'saving'} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-semibold hover:bg-primary-dark disabled:opacity-60">
+                  <Save className="w-3.5 h-3.5" /> {saved[page] === 'saving' ? 'Saving...' : 'Save'}
+                </button>
+              </div>
             </div>
 
             {open === page && (
@@ -310,6 +501,122 @@ const ProductsCMS = ({ pages = PAGES, defaults = DEFAULTS, pageKey = 'products',
           </div>
         );
       })}
+
+      {/* CREATE NEW PRODUCT SUBMENU PAGE MODAL */}
+      {isProductsMode && createOpen && (
+        <Portal>
+          <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-gray-200">
+                <div>
+                  <h3 className="font-bold text-base text-charcoal">Create Product Submenu Page</h3>
+                  <p className="text-xs text-gray-500">Seeds default blocks (Hero, Advantages, Steps, FAQ, CTA) ready to edit.</p>
+                </div>
+                <button type="button" onClick={() => setCreateOpen(false)} className="text-gray-400 hover:text-charcoal">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <form onSubmit={handleCreateCustomPage} className="space-y-4">
+                {categories.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      Prefill from Category / Dosage Form (Optional)
+                    </label>
+                    <select
+                      value={newPageForm.categoryId}
+                      onChange={(e) => {
+                        const cat = categories.find((c) => c._id === e.target.value);
+                        if (!cat) {
+                          setNewPageForm((p) => ({ ...p, categoryId: '' }));
+                          return;
+                        }
+                        const slug = toUrlSlug(cat.slug || cat.name);
+                        setNewPageForm((p) => ({
+                          ...p,
+                          categoryId: cat._id,
+                          title: cat.name,
+                          slug,
+                          type: cat.type || 'dosage_form',
+                        }));
+                      }}
+                      className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl bg-white focus:outline-none focus:border-primary"
+                    >
+                      <option value="">-- Custom Page (Enter Manually) --</option>
+                      {categories.map((c) => (
+                        <option key={c._id} value={c._id}>
+                          {c.name} ({c.type === 'dosage_form' ? 'Dosage Form' : 'Health Category'})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">Page Title *</label>
+                  <input
+                    type="text"
+                    required
+                    placeholder="e.g. Effervescent Tablets"
+                    value={newPageForm.title}
+                    onChange={(e) => {
+                      const title = e.target.value;
+                      setNewPageForm((p) => ({
+                        ...p,
+                        title,
+                        slug: p.categoryId ? p.slug : toUrlSlug(title),
+                      }));
+                    }}
+                    className="w-full px-3 py-2 text-xs border border-gray-200 rounded-xl focus:outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-gray-700 mb-1">URL Slug *</label>
+                  <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden">
+                    <span className="px-3 py-2 bg-gray-50 text-xs text-gray-500 border-r border-gray-200">/products/</span>
+                    <input
+                      type="text"
+                      required
+                      placeholder="effervescent-tablets"
+                      value={newPageForm.slug}
+                      onChange={(e) => setNewPageForm((p) => ({ ...p, slug: toUrlSlug(e.target.value) }))}
+                      className="flex-1 px-3 py-2 text-xs font-mono focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newPageForm.addToMenu}
+                    onChange={(e) => setNewPageForm((p) => ({ ...p, addToMenu: e.target.checked }))}
+                    className="rounded border-gray-300 text-primary"
+                  />
+                  <span>Also add to Header → Products submenu</span>
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-gray-100">
+                  <button
+                    type="button"
+                    onClick={() => setCreateOpen(false)}
+                    className="px-4 py-2 text-xs font-semibold rounded-xl border border-gray-200 text-gray-600 hover:bg-gray-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={creating}
+                    className="px-4 py-2 text-xs font-semibold rounded-xl bg-primary text-white hover:bg-primary-dark disabled:opacity-60"
+                  >
+                    {creating ? 'Creating...' : 'Create & Seed Page'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </Portal>
+      )}
     </div>
   );
 };

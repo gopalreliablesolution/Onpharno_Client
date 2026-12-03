@@ -1,7 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import apiClient from '../../api/client';
 import getImageUrl from '../../utils/imageUrl';
+import {
+  toUrlSlug,
+  toSectionKeySuffix,
+  buildDefaultProductPageBlocks,
+  syncProductSubmenuItem,
+} from '../../utils/productPageTemplate';
 import {
   Plus,
   Trash2,
@@ -13,7 +20,8 @@ import {
   Eye,
   EyeOff,
   Search,
-  Filter
+  Filter,
+  FileText
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Portal from '../../components/common/Portal';
@@ -29,13 +37,18 @@ const initialCategoryState = {
 
 const Categories = () => {
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const initialTab = ['all', 'health_category', 'dosage_form'].includes(searchParams.get('tab'))
     ? searchParams.get('tab')
     : 'all';
   const [categories, setCategories] = useState([]);
+  const [productPageKeys, setProductPageKeys] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState(initialTab); // all, health_category, dosage_form
+  const [createSubmenuPage, setCreateSubmenuPage] = useState(true);
+  const [addToProductsMenu, setAddToProductsMenu] = useState(true);
 
   useEffect(() => {
     const tabParam = searchParams.get('tab');
@@ -62,9 +75,20 @@ const Categories = () => {
     setLoading(true);
     setError('');
     try {
-      const res = await apiClient.get('/admin/categories?limit=200');
+      const [res, secRes] = await Promise.all([
+        apiClient.get('/admin/categories?limit=200'),
+        apiClient.get('/admin/sections'),
+      ]);
       if (res.success && res.data) {
         setCategories(res.data.sort((a, b) => (a.order || 0) - (b.order || 0)));
+      }
+      if (secRes?.data) {
+        const keys = new Set(
+          secRes.data
+            .filter((s) => s.pageKey === 'products' && s.key?.startsWith('prod_'))
+            .map((s) => s.key.slice(5))
+        );
+        setProductPageKeys(keys);
       }
     } catch (err) {
       const msg = err?.message || 'Failed to load categories';
@@ -81,6 +105,8 @@ const Categories = () => {
 
   const handleOpenCreate = () => {
     setEditingId(null);
+    setCreateSubmenuPage(true);
+    setAddToProductsMenu(true);
     setFormData({
       ...initialCategoryState,
       type: activeTab === 'dosage_form' ? 'dosage_form' : 'health_category',
@@ -138,8 +164,33 @@ const Categories = () => {
         await apiClient.put(`/admin/categories/${editingId}`, formData);
         toast.success('Category updated!');
       } else {
-        await apiClient.post('/admin/categories', formData);
-        toast.success('Category created!');
+        const res = await apiClient.post('/admin/categories', formData);
+        const created = res?.data;
+        if (createSubmenuPage && created) {
+          const slug = toUrlSlug(created.slug || created.name);
+          const suffix = toSectionKeySuffix(slug);
+          if (suffix && !productPageKeys.has(suffix)) {
+            const blocks = buildDefaultProductPageBlocks(created.name, created.type, slug);
+            await apiClient.post('/admin/sections', {
+              pageKey: 'products',
+              key: `prod_${suffix}`,
+              name: `Products Pages: ${created.name}`,
+              type: 'Page Content',
+              title: '',
+              subtitle: '',
+              image: '',
+              content: { slug, title: created.name, type: created.type, blocks },
+              visible: true,
+            });
+            if (addToProductsMenu) {
+              await syncProductSubmenuItem(created.name, `/products/${slug}`, created.description);
+              queryClient.invalidateQueries({ queryKey: ['site-menus'] });
+            }
+          }
+          toast.success('Category & Product Submenu Page created with default blocks!');
+        } else {
+          toast.success('Category created!');
+        }
       }
       setIsModalOpen(false);
       fetchCategories();
@@ -147,6 +198,34 @@ const Categories = () => {
       toast.error(err.message || 'Failed to save');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleOpenOrSeedPage = async (c) => {
+    const slug = toUrlSlug(c.slug || c.name);
+    const suffix = toSectionKeySuffix(slug);
+    if (!suffix) return;
+    if (productPageKeys.has(suffix)) {
+      navigate(`/admin/products-pages?open=${encodeURIComponent(suffix)}`);
+      return;
+    }
+    try {
+      const blocks = buildDefaultProductPageBlocks(c.name, c.type, slug);
+      await apiClient.post('/admin/sections', {
+        pageKey: 'products',
+        key: `prod_${suffix}`,
+        name: `Products Pages: ${c.name}`,
+        type: 'Page Content',
+        title: '',
+        subtitle: '',
+        image: '',
+        content: { slug, title: c.name, type: c.type, blocks },
+        visible: true,
+      });
+      toast.success(`Seeded default page for "${c.name}"`);
+      navigate(`/admin/products-pages?open=${encodeURIComponent(suffix)}`);
+    } catch (err) {
+      toast.error(err?.message || 'Failed to seed product page');
     }
   };
 
@@ -330,6 +409,23 @@ const Categories = () => {
                     </td>
                     <td className="p-4 text-right space-x-1 whitespace-nowrap">
                       <button
+                        type="button"
+                        onClick={() => handleOpenOrSeedPage(c)}
+                        className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-lg border transition-colors mr-1 ${
+                          productPageKeys.has(toSectionKeySuffix(c.slug || c.name))
+                            ? 'bg-primary/10 text-primary border-primary/20 hover:bg-primary/20'
+                            : 'bg-gray-50 text-gray-600 border-gray-200 hover:border-primary hover:text-primary'
+                        }`}
+                        title={
+                          productPageKeys.has(toSectionKeySuffix(c.slug || c.name))
+                            ? 'Edit Product Submenu Page in Products Pages CMS'
+                            : 'Create & Seed Product Submenu Page'
+                        }
+                      >
+                        <FileText className="w-3 h-3" />
+                        <span>{productPageKeys.has(toSectionKeySuffix(c.slug || c.name)) ? 'Edit Page' : 'Create Page'}</span>
+                      </button>
+                      <button
                         onClick={() => handleOpenEdit(c)}
                         className="p-1.5 text-gray-400 hover:text-primary transition-colors rounded-lg hover:bg-primary/5"
                         title="Edit Category"
@@ -455,6 +551,31 @@ const Categories = () => {
                   className="w-full px-3 py-2 text-xs border border-gray-200 rounded-lg focus:outline-none focus:border-primary font-mono"
                 />
               </div>
+
+              {!editingId && (
+                <div className="p-3 bg-warm/40 rounded-xl border border-gray-200 space-y-2">
+                  <label className="flex items-center gap-2 text-xs font-semibold text-charcoal cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={createSubmenuPage}
+                      onChange={(e) => setCreateSubmenuPage(e.target.checked)}
+                      className="w-4 h-4 rounded text-primary focus:ring-primary border-gray-300"
+                    />
+                    <span>Create Product Submenu Page & seed default blocks (listed in Products Pages CMS)</span>
+                  </label>
+                  {createSubmenuPage && (
+                    <label className="flex items-center gap-2 text-xs text-gray-600 cursor-pointer pl-6">
+                      <input
+                        type="checkbox"
+                        checked={addToProductsMenu}
+                        onChange={(e) => setAddToProductsMenu(e.target.checked)}
+                        className="w-4 h-4 rounded text-primary focus:ring-primary border-gray-300"
+                      />
+                      <span>Also add link to Header → Products submenu</span>
+                    </label>
+                  )}
+                </div>
+              )}
 
               <div className="flex items-center justify-end gap-3 pt-2 border-gray-200">
                 <button

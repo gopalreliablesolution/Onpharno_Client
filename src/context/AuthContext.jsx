@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import apiClient from '../api/client';
+import apiClient, { setAuthToken } from '../api/client';
 
 const AuthContext = createContext(null);
 
@@ -28,6 +28,9 @@ export const AuthProvider = ({ children }) => {
   const login = async (email, password) => {
     const res = await apiClient.post('/auth/login', { email, password });
     if (res?.success && res.data?.user) {
+      if (res.data.token) {
+        setAuthToken(res.data.token);
+      }
       setUser(res.data.user);
       return res.data.user;
     }
@@ -40,6 +43,7 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // ignore
     }
+    setAuthToken(null);
     setUser(null);
   };
 

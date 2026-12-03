@@ -1,6 +1,25 @@
 import axios from 'axios';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1';
+const TOKEN_STORAGE_KEY = 'onpharno_admin_token';
+
+export const getAuthToken = () => {
+  try {
+    return typeof window !== 'undefined' ? window.sessionStorage.getItem(TOKEN_STORAGE_KEY) : null;
+  } catch {
+    return null;
+  }
+};
+
+export const setAuthToken = (token) => {
+  try {
+    if (typeof window === 'undefined') return;
+    if (token) window.sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    else window.sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore storage errors
+  }
+};
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -33,6 +52,11 @@ const setColdStartState = (waking) => {
 };
 
 apiClient.interceptors.request.use((config) => {
+  const token = getAuthToken();
+  if (token && !config.headers?.Authorization) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${token}`;
+  }
   activeRequests++;
   if (!coldStartTimer) {
     coldStartTimer = setTimeout(() => {
@@ -88,10 +112,14 @@ apiClient.interceptors.response.use(
       original._retry = true;
       isRefreshing = true;
       try {
-        await apiClient.post('/auth/refresh');
+        const refreshRes = await apiClient.post('/auth/refresh');
+        if (refreshRes?.data?.token) {
+          setAuthToken(refreshRes.data.token);
+        }
         processQueue(null);
         return apiClient(original);
       } catch (refreshError) {
+        setAuthToken(null);
         processQueue(refreshError);
         if (window.location.pathname.startsWith('/admin') && window.location.pathname !== '/admin/login') {
           window.location.href = '/admin/login';

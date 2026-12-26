@@ -39,7 +39,7 @@ const QUILL_FORMATS = [
 
 const initialBlogState = {
   title: '',
-  category: 'Formulation & Science',
+  category: '',
   author: 'ONPHARNO Scientific Team',
   readTime: '5 min read',
   coverImage: '/images/facility-highlights.jpg',
@@ -88,7 +88,7 @@ const BlogsAdmin = () => {
     setEditingId(blog._id);
     setFormData({
       title: blog.title || '',
-      category: blog.category || 'Formulation & Science',
+      category: blog.category || '',
       author: blog.author || 'ONPHARNO Scientific Team',
       readTime: blog.readTime || '5 min read',
       coverImage: blog.coverImage || '/uploads/facilities/facility-highlights.jpg',

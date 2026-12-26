@@ -43,7 +43,7 @@ const ResearchInnovation = () => (
             {arr(d.features).map((f, i) => <ImageCard key={i} item={f} txt={txt} />)}
           </div>
         </section>
-        <CtaBanner d={d} txt={txt} />
+        <CtaBanner d={d} txt={txt} centered />
       </>
     )}
   />

@@ -528,18 +528,21 @@ const SECTION_TEMPLATES = [
     items: {
       key: 'items',
       label: 'Departments',
-      fields: [{ key: 'name', label: 'Department Name', type: 'text' }],
-      blank: { name: '' },
+      fields: [
+        { key: 'name', label: 'Department Name', type: 'text' },
+        { key: 'visible', label: 'Visible on Website', type: 'checkbox' },
+      ],
+      blank: { name: '', visible: true },
       defaults: [
-        { name: 'All Departments' },
-        { name: 'Management' },
-        { name: 'R&D' },
-        { name: 'Formulation' },
-        { name: 'Quality' },
-        { name: 'Manufacturing' },
-        { name: 'Operations' },
-        { name: 'Business Development' },
-        { name: 'International Business' },
+        { name: 'All Departments', visible: true },
+        { name: 'Management', visible: true },
+        { name: 'R&D', visible: true },
+        { name: 'Formulation', visible: true },
+        { name: 'Quality', visible: true },
+        { name: 'Manufacturing', visible: true },
+        { name: 'Operations', visible: true },
+        { name: 'Business Development', visible: true },
+        { name: 'International Business', visible: true },
       ],
     },
     defaults: {},
@@ -808,7 +811,32 @@ const AboutStoryCMS = () => {
       if (form._id) {
         await apiClient.put(`/admin/sections/${form._id}`, payload);
       } else {
-        await apiClient.post('/admin/sections', payload);
+        try {
+          const res = await apiClient.post('/admin/sections', payload);
+          const createdId = res?.data?._id || res?._id;
+          if (createdId) {
+            setForms((prev) => ({
+              ...prev,
+              [tpl.key]: { ...prev[tpl.key], _id: createdId },
+            }));
+          }
+        } catch (postErr) {
+          if (String(postErr?.message || '').includes('E11000')) {
+            const listRes = await apiClient.get('/admin/sections');
+            const existing = (listRes?.data || []).find((s) => s.key === tpl.key);
+            if (existing?._id) {
+              await apiClient.put(`/admin/sections/${existing._id}`, payload);
+              setForms((prev) => ({
+                ...prev,
+                [tpl.key]: { ...prev[tpl.key], _id: existing._id },
+              }));
+            } else {
+              throw postErr;
+            }
+          } else {
+            throw postErr;
+          }
+        }
       }
       toast.success(`${tpl.name} saved`);
     } catch (err) {
@@ -885,15 +913,44 @@ const AboutStoryCMS = () => {
                 <h2 className="font-bold text-lg text-charcoal mt-1">{tpl.name}</h2>
               </div>
               <div className="flex items-center gap-2">
-                <label className="text-[11px] text-gray-600 flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={!!form.visible}
-                    onChange={(e) => setForms((prev) => ({ ...prev, [tpl.key]: { ...prev[tpl.key], visible: e.target.checked } }))}
-                    className="w-4 h-4 text-primary rounded"
-                  />
-                  Visible
-                </label>
+                {tpl.key === 'team_departments' ? (() => {
+                  const deptItems = form.content?.items || [];
+                  const allVisible = deptItems.length > 0 && deptItems.every((d) => d.visible !== false);
+                  return (
+                    <label className="text-[11px] text-gray-600 flex items-center gap-1.5 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={allVisible}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setForms((prev) => ({
+                            ...prev,
+                            [tpl.key]: {
+                              ...prev[tpl.key],
+                              visible: true,
+                              content: {
+                                ...prev[tpl.key].content,
+                                items: (prev[tpl.key].content?.items || []).map((d) => ({ ...d, visible: checked })),
+                              },
+                            },
+                          }));
+                        }}
+                        className="w-4 h-4 text-primary rounded"
+                      />
+                      {allVisible ? 'Unselect All' : 'Select All'}
+                    </label>
+                  );
+                })() : (
+                  <label className="text-[11px] text-gray-600 flex items-center gap-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!form.visible}
+                      onChange={(e) => setForms((prev) => ({ ...prev, [tpl.key]: { ...prev[tpl.key], visible: e.target.checked } }))}
+                      className="w-4 h-4 text-primary rounded"
+                    />
+                    Visible
+                  </label>
+                )}
                 <button
                   type="button"
                   onClick={() => handleSave(tpl)}
@@ -1032,7 +1089,17 @@ const AboutStoryCMS = () => {
                       {tpl.items.fields.map((f) => (
                         <div key={f.key} className={f.type === 'textarea' ? 'sm:col-span-2' : ''}>
                           <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">{f.label}</label>
-                          {f.type === 'textarea' ? (
+                          {f.type === 'checkbox' ? (
+                            <label className="inline-flex items-center gap-2 mt-1.5 text-xs text-gray-700 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={item[f.key] !== false}
+                                onChange={(e) => updateItem(tpl.key, tpl.items.key, idx, f.key, e.target.checked)}
+                                className="rounded border-gray-300"
+                              />
+                              <span>{item[f.key] !== false ? 'Visible' : 'Hidden'}</span>
+                            </label>
+                          ) : f.type === 'textarea' ? (
                             <textarea
                               rows={2}
                               value={item[f.key] ?? ''}

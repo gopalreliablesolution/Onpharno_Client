@@ -57,7 +57,7 @@ const defaultIdeaSteps = [
   { num: '01', title: 'DISCOVER', desc: 'Understand your opportunity, category, consumer and product requirements.', icon: 'fa-solid fa-magnifying-glass' },
   { num: '02', title: 'DEVELOP', desc: 'Select a relevant formulation or work towards a customized solution.', icon: 'fa-solid fa-lightbulb' },
   { num: '03', title: 'SELECT', desc: 'Evaluate the appropriate dosage form and product configuration.', icon: 'fa-solid fa-sliders' },
-  { num: '04', title: 'FINALIZE', desc: 'Align formulation, specifications, packaging and commercial requirements.', icon: 'fa-solid fa-file-check' },
+  { num: '04', title: 'FINALIZE', desc: 'Align formulation, specifications, packaging and commercial requirements.', icon: 'fa-solid fa-file-circle-check' },
   { num: '05', title: 'MANUFACTURE', desc: 'Execute production through structured, quality-focused processes.', icon: 'fa-solid fa-industry' },
   { num: '06', title: 'PACKAGE', desc: 'Create practical, compliant and market-ready packaging solutions.', icon: 'fa-solid fa-box' },
   { num: '07', title: 'DELIVER', desc: 'Support reliable supply aligned with your market requirements.', icon: 'fa-solid fa-truck' },

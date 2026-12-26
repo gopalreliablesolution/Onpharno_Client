@@ -208,19 +208,19 @@ const AboutFacilities = () => {
       {(isVisible('facilities_feature') &&
         (has(feature, ['eyebrow', 'title', 'desc', 'ctaText', 'auditTitle']) || badges.length > 0 || featureImages.length > 0)) && (
         <>
-          <div className="py-12 sm:py-20 bg-navy text-white relative overflow-hidden">
+          <div className="py-12 sm:py-20 bg-white text-charcoal relative overflow-hidden">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
               <div className={`grid grid-cols-1 ${featureImages.length > 0 ? 'lg:grid-cols-2 gap-10 items-center' : ''}`}>
                 <div>
                   {txt(feature.eyebrow) && (
-                    <span className="text-primary-light font-bold text-xs uppercase tracking-widest block mb-2">{txt(feature.eyebrow)}</span>
+                    <span className="text-primary font-bold text-xs uppercase tracking-widest block mb-2">{txt(feature.eyebrow)}</span>
                   )}
                   {txt(feature.title) && <h2 className="text-2xl sm:text-4xl font-bold leading-tight">{txt(feature.title)}</h2>}
-                  {txt(feature.desc) && <p className="text-gray-300 text-sm sm:text-base mt-4 leading-relaxed font-light">{txt(feature.desc)}</p>}
+                  {txt(feature.desc) && <p className="text-gray-600 text-sm sm:text-base mt-4 leading-relaxed font-light">{txt(feature.desc)}</p>}
                   {badges.length > 0 && (
                     <div className="flex flex-wrap gap-3 mt-7">
                       {badges.map((b, idx) => (
-                        <span key={idx} className="inline-flex items-center gap-2 bg-white/5 border border-white/15 rounded-full px-4 py-2 text-xs text-gray-200">
+                        <span key={idx} className="inline-flex items-center gap-2 bg-warm border border-gray-200 rounded-full px-4 py-2 text-xs text-charcoal">
                           {b.icon && <i className={b.icon} aria-hidden="true" />} {b.label}
                         </span>
                       ))}
@@ -239,7 +239,7 @@ const AboutFacilities = () => {
                 {featureImages.length > 0 && (
                   <div className="grid grid-cols-3 gap-3">
                     {featureImages.map((img, idx) => (
-                      <div key={idx} className="rounded-2xl overflow-hidden border border-white/10 bg-white/5 h-48 sm:h-64">
+                      <div key={idx} className="rounded-2xl overflow-hidden border border-gray-200 bg-gray-50 h-48 sm:h-64">
                         <img
                           src={getImageUrl(img)}
                           alt={txt(feature.title) || 'Facility'}

@@ -151,14 +151,14 @@ export const ListCard = ({ item, txt, icon }) =>
   ) : null;
 
 // Dark CTA banner with an optional side image.
-export const CtaBanner = ({ d, txt }) => {
+export const CtaBanner = ({ d, txt, centered = false }) => {
   if (!txt(d.bannerTitle) && !txt(d.ctaText)) return null;
   const img = txt(d.bannerImage);
   return (
     <section className="relative rounded-3xl overflow-hidden bg-navy text-white">
       {img && <img src={getImageUrl(img)} alt="" className="absolute right-0 top-0 h-full w-1/3 object-cover opacity-60 hidden lg:block" onError={(e) => { e.target.style.display = 'none'; }} />}
-      <div className="relative z-10 p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-6">
-        <div className="max-w-xl">
+      <div className={`relative z-10 p-8 sm:p-10 flex flex-col items-center gap-6 ${centered ? 'justify-center text-center' : 'sm:flex-row justify-between'}`}>
+        <div className={centered ? 'max-w-2xl mx-auto' : 'max-w-xl'}>
           {txt(d.bannerTitle) && <h3 className="text-xl sm:text-2xl font-bold">{txt(d.bannerTitle)}</h3>}
           {txt(d.bannerDesc) && <p className="text-sm text-gray-300 mt-2">{txt(d.bannerDesc)}</p>}
         </div>

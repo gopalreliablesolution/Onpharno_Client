@@ -13,7 +13,7 @@ const defaults = {
     { num: '01', title: 'DISCOVER', desc: 'Understand your opportunity, category, Consumer and product requirements.', icon: 'fa-solid fa-magnifying-glass' },
     { num: '02', title: 'DEVELOP', desc: 'Select a relevant formulation or work towards a customized solution.', icon: 'fa-solid fa-flask' },
     { num: '03', title: 'SELECT', desc: 'Evaluate the appropriate dosage form and product configuration.', icon: 'fa-solid fa-capsules' },
-    { num: '04', title: 'FINALIZE', desc: 'Align formulation, specifications, packaging and commercial requirements.', icon: 'fa-solid fa-file-check' },
+    { num: '04', title: 'FINALIZE', desc: 'Align formulation, specifications, packaging and commercial requirements.', icon: 'fa-solid fa-file-circle-check' },
     { num: '05', title: 'MANUFACTURE', desc: 'Execute production through structured, quality-focused processes.', icon: 'fa-solid fa-industry' },
     { num: '06', title: 'PACKAGE', desc: 'Create practical, compliant and market-ready packaging solutions.', icon: 'fa-solid fa-box' },
     { num: '07', title: 'DELIVER', desc: 'Support reliable supply aligned with your market requirements.', icon: 'fa-solid fa-truck' },
@@ -50,7 +50,15 @@ const ProductDevelopment = () => (
     renderBody={({ d, txt, arr }) => (
       <>
         <div id="approach">
-          <Timeline items={arr(d.steps)} title={txt(d.approachTitle)} txt={txt} cols={7} />
+          <Timeline
+            items={arr(d.steps).map((s) => ({
+              ...s,
+              icon: s?.icon === 'fa-solid fa-file-check' ? 'fa-solid fa-file-circle-check' : s?.icon,
+            }))}
+            title={txt(d.approachTitle)}
+            txt={txt}
+            cols={7}
+          />
         </div>
         <IconGrid items={arr(d.helpItems)} title={txt(d.helpTitle)} txt={txt} cols={7} />
         <section>

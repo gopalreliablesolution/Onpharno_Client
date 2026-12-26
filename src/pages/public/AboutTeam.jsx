@@ -87,14 +87,22 @@ const AboutTeam = () => {
   const departmentsSection = data('team_departments');
   const allMembers = itemsOf(grid);
   // Tabs come strictly from the admin Departments list.
+  const hiddenDepartments = new Set(
+    itemsOf(departmentsSection)
+      .filter((d) => d.visible === false)
+      .map((d) => txt(d.name))
+      .filter(Boolean)
+  );
   const departments = itemsOf(departmentsSection)
+    .filter((d) => d.visible !== false)
     .map((d) => txt(d.name))
     .filter(Boolean);
+  const visibleMembers = allMembers.filter((m) => !hiddenDepartments.has(txt(m.department)));
   const activeDept = selectedDept && departments.includes(selectedDept) ? selectedDept : departments[0] || '';
   const filteredMembers =
     !activeDept || activeDept === 'All Departments'
-      ? allMembers
-      : allMembers.filter((m) => txt(m.department) === activeDept);
+      ? visibleMembers
+      : visibleMembers.filter((m) => txt(m.department) === activeDept);
 
   const renderCtaLink = (link, text, className) => {
     if (!link || !text) return null;

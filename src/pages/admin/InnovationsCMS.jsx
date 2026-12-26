@@ -42,6 +42,7 @@ const InnovationsCMS = () => {
     intro: DEFAULTS.intro,
     cta: DEFAULTS.cta,
     items: DEFAULTS.items,
+    videos: [],
   });
   const [recordId, setRecordId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -61,6 +62,7 @@ const InnovationsCMS = () => {
             intro: { ...DEFAULTS.intro, ...(c.intro || {}), title: rec.title || DEFAULTS.intro.title, subtitle: rec.subtitle || DEFAULTS.intro.subtitle },
             cta: { ...DEFAULTS.cta, ...(c.cta || {}) },
             items: Array.isArray(c.items) && c.items.length ? c.items : DEFAULTS.items,
+            videos: Array.isArray(c.videos) ? c.videos : [],
           });
         }
       } catch { toast.error('Failed to load Innovations content'); }
@@ -93,6 +95,14 @@ const InnovationsCMS = () => {
   const addItem = () => setForm((p) => ({ ...p, items: [...p.items, { badge: '', title: '', desc: '', image: '' }] }));
   const removeItem = (idx) => setForm((p) => ({ ...p, items: p.items.filter((_, i) => i !== idx) }));
 
+  const setVideo = (idx, key, value) => setForm((p) => {
+    const videos = [...p.videos];
+    videos[idx] = { ...videos[idx], [key]: value };
+    return { ...p, videos };
+  });
+  const addVideo = () => setForm((p) => ({ ...p, videos: [...p.videos, { title: '', url: '' }] }));
+  const removeVideo = (idx) => setForm((p) => ({ ...p, videos: p.videos.filter((_, i) => i !== idx) }));
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -104,7 +114,7 @@ const InnovationsCMS = () => {
         title: form.intro.title,
         subtitle: form.intro.subtitle,
         image: '',
-        content: { hero: form.hero, cta: form.cta, items: form.items },
+        content: { hero: form.hero, cta: form.cta, items: form.items, videos: form.videos },
         visible: true,
       };
       if (recordId) await apiClient.put(`/admin/sections/${recordId}`, payload);
@@ -200,6 +210,28 @@ const InnovationsCMS = () => {
           </div>
         ))}
         <button type="button" onClick={addItem} className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline"><Plus className="w-3.5 h-3.5" /> Add Card</button>
+      </div>
+
+      <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="font-bold text-sm text-charcoal">Videos (YouTube Links)</h2>
+        </div>
+        {form.videos.map((v, idx) => (
+          <div key={idx} className="p-3 bg-gray-50 rounded-xl border border-gray-200 space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">Video Title</label>
+                <input type="text" value={v.title || ''} onChange={(e) => setVideo(idx, 'title', e.target.value)} placeholder="e.g. Liquid-Filled Capsule Process" className="w-full p-1.5 border rounded-lg text-xs" />
+              </div>
+              <div>
+                <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">YouTube URL</label>
+                <input type="url" value={v.url || ''} onChange={(e) => setVideo(idx, 'url', e.target.value)} placeholder="https://www.youtube.com/watch?v=..." className="w-full p-1.5 border rounded-lg text-xs font-mono" />
+              </div>
+            </div>
+            <button type="button" onClick={() => removeVideo(idx)} className="text-gray-400 hover:text-red-500" title="Remove Video"><Trash2 className="w-3.5 h-3.5" /></button>
+          </div>
+        ))}
+        <button type="button" onClick={addVideo} className="inline-flex items-center gap-1.5 text-xs text-primary font-semibold hover:underline"><Plus className="w-3.5 h-3.5" /> Add Video</button>
       </div>
 
       <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-3">

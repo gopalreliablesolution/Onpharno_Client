@@ -20,7 +20,7 @@ const PAGES = {
         { num: '01', title: 'DISCOVER', desc: 'Understand your opportunity, category, Consumer and product requirements.', icon: 'fa-solid fa-magnifying-glass' },
         { num: '02', title: 'DEVELOP', desc: 'Select a relevant formulation or work towards a customized solution.', icon: 'fa-solid fa-flask' },
         { num: '03', title: 'SELECT', desc: 'Evaluate the appropriate dosage form and product configuration.', icon: 'fa-solid fa-capsules' },
-        { num: '04', title: 'FINALIZE', desc: 'Align formulation, specifications, packaging and commercial requirements.', icon: 'fa-solid fa-file-check' },
+        { num: '04', title: 'FINALIZE', desc: 'Align formulation, specifications, packaging and commercial requirements.', icon: 'fa-solid fa-file-circle-check' },
         { num: '05', title: 'MANUFACTURE', desc: 'Execute production through structured, quality-focused processes.', icon: 'fa-solid fa-industry' },
         { num: '06', title: 'PACKAGE', desc: 'Create practical, compliant and market-ready packaging solutions.', icon: 'fa-solid fa-box' },
         { num: '07', title: 'DELIVER', desc: 'Support reliable supply aligned with your market requirements.', icon: 'fa-solid fa-truck' },
@@ -260,8 +260,8 @@ const CapabilitiesCMS = () => {
     } catch { toast.error('Failed to save'); setSaved((s) => ({ ...s, [page]: 'error' })); }
   };
 
-  const TextField = ({ page, field, label, area }) => (
-    <div className={area ? 'sm:col-span-2' : ''}>
+  const renderTextField = ({ page, field, label, area }) => (
+    <div key={`${page}-${field}`} className={area ? 'sm:col-span-2' : ''}>
       <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">{label}</label>
       {area ? (
         <textarea rows={2} value={data[page][field] ?? ''} onChange={(e) => setField(page, field, e.target.value)} className="w-full p-2 border rounded-lg text-xs resize-y" />
@@ -271,11 +271,11 @@ const CapabilitiesCMS = () => {
     </div>
   );
 
-  const ImageField = ({ page, field, label }) => {
+  const renderImageField = ({ page, field, label }) => {
     const val = data[page][field] ?? '';
     const k = `${page}:${field}`;
     return (
-      <div className="sm:col-span-2">
+      <div key={`${page}-${field}`} className="sm:col-span-2">
         <label className="text-[10px] text-gray-500 font-semibold block mb-0.5">{label}</label>
         <div className="flex items-center gap-2">
           {val && <img src={getImageUrl(val)} alt="" className="w-12 h-12 rounded-lg object-cover border border-gray-200 bg-warm/40 shrink-0" onError={(e) => { e.target.style.display = 'none'; }} />}
@@ -289,13 +289,13 @@ const CapabilitiesCMS = () => {
     );
   };
 
-  const ListEditor = ({ page, key, label, fields, blank }) => (
-    <div className="space-y-2 p-3 bg-gray-50 rounded-xl border border-gray-200">
+  const renderListEditor = ({ page, listKey, label, fields, blank }) => (
+    <div key={`${page}-${listKey}`} className="space-y-2 p-3 bg-gray-50 rounded-xl border border-gray-200">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-bold text-charcoal uppercase">{label}</span>
-        <button type="button" onClick={() => addListItem(page, key, blank)} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"><Plus className="w-3 h-3" /> Add</button>
+        <button type="button" onClick={() => addListItem(page, listKey, blank)} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold"><Plus className="w-3 h-3" /> Add</button>
       </div>
-      {(data[page][key] || []).map((item, idx) => (
+      {(data[page][listKey] || []).map((item, idx) => (
         <div key={idx} className="p-3 bg-white rounded-xl border border-gray-200 space-y-2">
           {fields.map((f) => (
             <div key={f.key}>
@@ -303,10 +303,10 @@ const CapabilitiesCMS = () => {
               {f.type === 'image' ? (
                 <div className="flex items-center gap-2">
                   {item[f.key] && <img src={getImageUrl(item[f.key])} alt="" className="w-10 h-10 rounded object-cover border border-gray-200 bg-warm/40 shrink-0" onError={(e) => { e.target.style.display = 'none'; }} />}
-                  <input type="text" value={item[f.key] ?? ''} onChange={(e) => setListItem(page, key, idx, f.key, e.target.value)} placeholder="/images/... or https://..." className="flex-1 min-w-0 p-1.5 border rounded-lg text-xs" />
-                  <label className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-gray-200 text-[11px] font-semibold text-primary cursor-pointer shrink-0 ${uploadingKey === `${page}:${key}:${idx}:${f.key}` ? 'opacity-50' : 'hover:border-primary'}`}>
+                  <input type="text" value={item[f.key] ?? ''} onChange={(e) => setListItem(page, listKey, idx, f.key, e.target.value)} placeholder="/images/... or https://..." className="flex-1 min-w-0 p-1.5 border rounded-lg text-xs" />
+                  <label className={`inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-gray-200 text-[11px] font-semibold text-primary cursor-pointer shrink-0 ${uploadingKey === `${page}:${listKey}:${idx}:${f.key}` ? 'opacity-50' : 'hover:border-primary'}`}>
                     <Upload className="w-3.5 h-3.5" />
-                    <input type="file" accept="image/*" onChange={(e) => handleItemUpload(e, page, key, idx, f.key)} className="hidden" disabled={uploadingKey === `${page}:${key}:${idx}:${f.key}`} />
+                    <input type="file" accept="image/*" onChange={(e) => handleItemUpload(e, page, listKey, idx, f.key)} className="hidden" disabled={uploadingKey === `${page}:${listKey}:${idx}:${f.key}`} />
                   </label>
                 </div>
               ) : f.type === 'icon' ? (
@@ -314,16 +314,16 @@ const CapabilitiesCMS = () => {
                   <span className="w-8 h-8 rounded bg-primary/10 text-primary flex items-center justify-center shrink-0 text-sm">
                     <i className={item[f.key] || 'fa-solid fa-circle'} />
                   </span>
-                  <input type="text" value={item[f.key] ?? ''} onChange={(e) => setListItem(page, key, idx, f.key, e.target.value)} placeholder="fa-solid fa-flask" className="flex-1 min-w-0 p-1.5 border rounded-lg text-xs font-mono" />
+                  <input type="text" value={item[f.key] ?? ''} onChange={(e) => setListItem(page, listKey, idx, f.key, e.target.value)} placeholder="fa-solid fa-flask" className="flex-1 min-w-0 p-1.5 border rounded-lg text-xs font-mono" />
                 </div>
               ) : f.area ? (
-                <textarea rows={2} value={item[f.key] ?? ''} onChange={(e) => setListItem(page, key, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs resize-y" />
+                <textarea rows={2} value={item[f.key] ?? ''} onChange={(e) => setListItem(page, listKey, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs resize-y" />
               ) : (
-                <input type="text" value={item[f.key] ?? ''} onChange={(e) => setListItem(page, key, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs" />
+                <input type="text" value={item[f.key] ?? ''} onChange={(e) => setListItem(page, listKey, idx, f.key, e.target.value)} className="w-full p-1.5 border rounded-lg text-xs" />
               )}
             </div>
           ))}
-          <button type="button" onClick={() => removeListItem(page, key, idx)} className="text-gray-400 hover:text-red-500" title="Remove"><Trash2 className="w-3.5 h-3.5" /></button>
+          <button type="button" onClick={() => removeListItem(page, listKey, idx)} className="text-gray-400 hover:text-red-500" title="Remove"><Trash2 className="w-3.5 h-3.5" /></button>
         </div>
       ))}
     </div>
@@ -352,49 +352,49 @@ const CapabilitiesCMS = () => {
           {open === page && (
             <div className="p-5 space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <TextField page={page} field="eyebrow" label="Eyebrow" />
-                <TextField page={page} field="heroTitle" label="Hero Heading" />
-                <TextField page={page} field="heroSubtitle" label="Hero Subtitle" area />
-                <ImageField page={page} field="heroImage" label="Hero Image" />
-                <TextField page={page} field="heroCtaText" label="Hero Button Text" />
-                <TextField page={page} field="heroCtaLink" label="Hero Button Link" />
+                {renderTextField({ page, field: 'eyebrow', label: 'Eyebrow' })}
+                {renderTextField({ page, field: 'heroTitle', label: 'Hero Heading' })}
+                {renderTextField({ page, field: 'heroSubtitle', label: 'Hero Subtitle', area: true })}
+                {renderImageField({ page, field: 'heroImage', label: 'Hero Image' })}
+                {renderTextField({ page, field: 'heroCtaText', label: 'Hero Button Text' })}
+                {renderTextField({ page, field: 'heroCtaLink', label: 'Hero Button Link' })}
               </div>
 
               {page === 'product_development' && (
                 <>
-                  <TextField page={page} field="approachTitle" label="Approach Heading" />
-                  <ListEditor page={page} key="steps" label="7 Steps" fields={[{key:'num',label:'No.'},{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}]} blank={{num:'',title:'',desc:'',icon:''}} />
-                  <TextField page={page} field="helpTitle" label="Help List Heading" />
-                  <ListEditor page={page} key="helpItems" label="What We Can Help With" fields={[{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}]} blank={{title:'',desc:'',icon:''}} />
-                  <TextField page={page} field="featuredTitle" label="Featured Capability Title" />
-                  <TextField page={page} field="featuredSubtitle" label="Featured Subtitle" />
-                  <TextField page={page} field="featuredDesc" label="Featured Description" area />
-                  <ImageField page={page} field="featuredImage" label="Featured Image" />
-                  <TextField page={page} field="featuredCtaText" label="Featured Button Text" />
-                  <TextField page={page} field="featuredCtaLink" label="Featured Button Link" />
-                  <TextField page={page} field="ctaText" label="Bottom CTA Button Text" />
-                  <TextField page={page} field="ctaLink" label="Bottom CTA Button Link" />
+                  {renderTextField({ page, field: 'approachTitle', label: 'Approach Heading' })}
+                  {renderListEditor({ page, listKey: 'steps', label: '7 Steps', fields: [{key:'num',label:'No.'},{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}], blank: {num:'',title:'',desc:'',icon:''} })}
+                  {renderTextField({ page, field: 'helpTitle', label: 'Help List Heading' })}
+                  {renderListEditor({ page, listKey: 'helpItems', label: 'What We Can Help With', fields: [{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}], blank: {title:'',desc:'',icon:''} })}
+                  {renderTextField({ page, field: 'featuredTitle', label: 'Featured Capability Title' })}
+                  {renderTextField({ page, field: 'featuredSubtitle', label: 'Featured Subtitle' })}
+                  {renderTextField({ page, field: 'featuredDesc', label: 'Featured Description', area: true })}
+                  {renderImageField({ page, field: 'featuredImage', label: 'Featured Image' })}
+                  {renderTextField({ page, field: 'featuredCtaText', label: 'Featured Button Text' })}
+                  {renderTextField({ page, field: 'featuredCtaLink', label: 'Featured Button Link' })}
+                  {renderTextField({ page, field: 'ctaText', label: 'Bottom CTA Button Text' })}
+                  {renderTextField({ page, field: 'ctaLink', label: 'Bottom CTA Button Link' })}
                 </>
               )}
 
               {page === 'research_innovation' && (
                 <>
-                  <TextField page={page} field="focusTitle" label="Focus Heading" />
-                  <ListEditor page={page} key="focusItems" label="Areas of Focus" fields={[{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}]} blank={{title:'',desc:'',icon:''}} />
-                  <TextField page={page} field="featuredTitle" label="Featured Technologies Heading" />
-                  <ListEditor page={page} key="features" label="Featured Technologies" fields={[{key:'title',label:'Title'},{key:'subtitle',label:'Subtitle'},{key:'desc',label:'Description',area:true},{key:'image',label:'Image',type:'image'},{key:'link',label:'Link'},{key:'cta',label:'Button Text'}]} blank={{title:'',subtitle:'',desc:'',image:'',link:'',cta:''}} />
-                  <TextField page={page} field="ctaText" label="CTA Button Text" />
-                  <TextField page={page} field="ctaLink" label="CTA Button Link" />
+                  {renderTextField({ page, field: 'focusTitle', label: 'Focus Heading' })}
+                  {renderListEditor({ page, listKey: 'focusItems', label: 'Areas of Focus', fields: [{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}], blank: {title:'',desc:'',icon:''} })}
+                  {renderTextField({ page, field: 'featuredTitle', label: 'Featured Technologies Heading' })}
+                  {renderListEditor({ page, listKey: 'features', label: 'Featured Technologies', fields: [{key:'title',label:'Title'},{key:'subtitle',label:'Subtitle'},{key:'desc',label:'Description',area:true},{key:'image',label:'Image',type:'image'},{key:'link',label:'Link'},{key:'cta',label:'Button Text'}], blank: {title:'',subtitle:'',desc:'',image:'',link:'',cta:''} })}
+                  {renderTextField({ page, field: 'ctaText', label: 'CTA Button Text' })}
+                  {renderTextField({ page, field: 'ctaLink', label: 'CTA Button Link' })}
                 </>
               )}
 
               {page === 'manufacturing' && (
                 <>
-                  <ListEditor page={page} key="features" label="Featured Technologies" fields={[{key:'title',label:'Title'},{key:'subtitle',label:'Subtitle'},{key:'desc',label:'Description',area:true},{key:'image',label:'Image',type:'image'},{key:'link',label:'Link'},{key:'cta',label:'Button Text'}]} blank={{title:'',subtitle:'',desc:'',image:'',link:'',cta:''}} />
-                  <TextField page={page} field="stepsTitle" label="Journey Heading" />
-                  <ListEditor page={page} key="steps" label="Manufacturing Journey" fields={[{key:'num',label:'No.'},{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}]} blank={{num:'',title:'',desc:'',icon:''}} />
-                  <TextField page={page} field="ctaText" label="CTA Button Text" />
-                  <TextField page={page} field="ctaLink" label="CTA Button Link" />
+                  {renderListEditor({ page, listKey: 'features', label: 'Featured Technologies', fields: [{key:'title',label:'Title'},{key:'subtitle',label:'Subtitle'},{key:'desc',label:'Description',area:true},{key:'image',label:'Image',type:'image'},{key:'link',label:'Link'},{key:'cta',label:'Button Text'}], blank: {title:'',subtitle:'',desc:'',image:'',link:'',cta:''} })}
+                  {renderTextField({ page, field: 'stepsTitle', label: 'Journey Heading' })}
+                  {renderListEditor({ page, listKey: 'steps', label: 'Manufacturing Journey', fields: [{key:'num',label:'No.'},{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}], blank: {num:'',title:'',desc:'',icon:''} })}
+                  {renderTextField({ page, field: 'ctaText', label: 'CTA Button Text' })}
+                  {renderTextField({ page, field: 'ctaLink', label: 'CTA Button Link' })}
                 </>
               )}
 
@@ -402,42 +402,42 @@ const CapabilitiesCMS = () => {
                 <>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-gray-50 rounded-xl border">
                     <span className="text-[10px] font-bold text-charcoal uppercase sm:col-span-2">Featured & Advanced</span>
-                    <TextField page={page} field="featuredTitle" label="Featured Title" />
-                    <TextField page={page} field="featuredSubtitle" label="Featured Subtitle" />
-                    <TextField page={page} field="featuredDesc" label="Featured Description" area />
-                    <ImageField page={page} field="featuredImage" label="Featured Image" />
-                    <TextField page={page} field="featuredCtaText" label="Featured Button Text" />
-                    <TextField page={page} field="featuredCtaLink" label="Featured Button Link" />
-                    <TextField page={page} field="advancedTitle" label="Advanced Title" />
-                    <TextField page={page} field="advancedSubtitle" label="Advanced Subtitle" />
-                    <TextField page={page} field="advancedDesc" label="Advanced Description" area />
-                    <ImageField page={page} field="advancedImage" label="Advanced Image" />
-                    <TextField page={page} field="advancedCtaText" label="Advanced Button Text" />
-                    <TextField page={page} field="advancedCtaLink" label="Advanced Button Link" />
+                    {renderTextField({ page, field: 'featuredTitle', label: 'Featured Title' })}
+                    {renderTextField({ page, field: 'featuredSubtitle', label: 'Featured Subtitle' })}
+                    {renderTextField({ page, field: 'featuredDesc', label: 'Featured Description', area: true })}
+                    {renderImageField({ page, field: 'featuredImage', label: 'Featured Image' })}
+                    {renderTextField({ page, field: 'featuredCtaText', label: 'Featured Button Text' })}
+                    {renderTextField({ page, field: 'featuredCtaLink', label: 'Featured Button Link' })}
+                    {renderTextField({ page, field: 'advancedTitle', label: 'Advanced Title' })}
+                    {renderTextField({ page, field: 'advancedSubtitle', label: 'Advanced Subtitle' })}
+                    {renderTextField({ page, field: 'advancedDesc', label: 'Advanced Description', area: true })}
+                    {renderImageField({ page, field: 'advancedImage', label: 'Advanced Image' })}
+                    {renderTextField({ page, field: 'advancedCtaText', label: 'Advanced Button Text' })}
+                    {renderTextField({ page, field: 'advancedCtaLink', label: 'Advanced Button Link' })}
                   </div>
-                  <TextField page={page} field="formatsTitle" label="Formats Heading" />
-                  <ListEditor page={page} key="formats" label="Other Formats" fields={[{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'image',label:'Image',type:'image'}]} blank={{title:'',desc:'',image:''}} />
-                  <TextField page={page} field="ctaText" label="CTA Button Text" />
-                  <TextField page={page} field="ctaLink" label="CTA Button Link" />
+                  {renderTextField({ page, field: 'formatsTitle', label: 'Formats Heading' })}
+                  {renderListEditor({ page, listKey: 'formats', label: 'Other Formats', fields: [{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'image',label:'Image',type:'image'}], blank: {title:'',desc:'',image:''} })}
+                  {renderTextField({ page, field: 'ctaText', label: 'CTA Button Text' })}
+                  {renderTextField({ page, field: 'ctaLink', label: 'CTA Button Link' })}
                 </>
               )}
 
               {page === 'packaging_documentation' && (
                 <>
-                  <TextField page={page} field="packagingTitle" label="Packaging Heading" />
-                  <ListEditor page={page} key="packagingItems" label="Packaging Items" fields={[{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}]} blank={{title:'',desc:'',icon:''}} />
-                  <TextField page={page} field="docsTitle" label="Documentation Heading" />
-                  <ListEditor page={page} key="docsItems" label="Documentation Items" fields={[{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}]} blank={{title:'',desc:'',icon:''}} />
-                  <TextField page={page} field="ctaText" label="CTA Button Text" />
-                  <TextField page={page} field="ctaLink" label="CTA Button Link" />
+                  {renderTextField({ page, field: 'packagingTitle', label: 'Packaging Heading' })}
+                  {renderListEditor({ page, listKey: 'packagingItems', label: 'Packaging Items', fields: [{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}], blank: {title:'',desc:'',icon:''} })}
+                  {renderTextField({ page, field: 'docsTitle', label: 'Documentation Heading' })}
+                  {renderListEditor({ page, listKey: 'docsItems', label: 'Documentation Items', fields: [{key:'title',label:'Title'},{key:'desc',label:'Description',area:true},{key:'icon',label:'Font Awesome Icon',type:'icon'}], blank: {title:'',desc:'',icon:''} })}
+                  {renderTextField({ page, field: 'ctaText', label: 'CTA Button Text' })}
+                  {renderTextField({ page, field: 'ctaLink', label: 'CTA Button Link' })}
                 </>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 bg-navy/5 rounded-xl border">
                 <span className="text-[10px] font-bold text-charcoal uppercase sm:col-span-2">Bottom Banner (optional)</span>
-                <TextField page={page} field="bannerTitle" label="Banner Heading" />
-                <TextField page={page} field="bannerDesc" label="Banner Text" area />
-                <ImageField page={page} field="bannerImage" label="Banner Side Image" />
+                {renderTextField({ page, field: 'bannerTitle', label: 'Banner Heading' })}
+                {renderTextField({ page, field: 'bannerDesc', label: 'Banner Text', area: true })}
+                {renderImageField({ page, field: 'bannerImage', label: 'Banner Side Image' })}
               </div>
             </div>
           )}

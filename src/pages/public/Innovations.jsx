@@ -4,7 +4,15 @@ import { useQuery } from '@tanstack/react-query';
 import SEO from '../../components/common/SEO';
 import apiClient from '../../api/client';
 import getImageUrl from '../../utils/imageUrl';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Play } from 'lucide-react';
+
+const getYouTubeId = (url) => {
+  if (!url) return null;
+  const match = String(url).match(
+    /(?:youtu\.be\/|youtube\.com\/(?:watch\?v=|embed\/|shorts\/))([a-zA-Z0-9_-]{11})/
+  );
+  return match ? match[1] : null;
+};
 
 const DEFAULTS = {
   hero: {
@@ -59,6 +67,7 @@ const Innovations = () => {
   const items = record
     ? Array.isArray(c.items) ? c.items.filter((i) => i && (i.title || i.desc || i.badge)) : []
     : DEFAULTS.items;
+  const videos = Array.isArray(c.videos) ? c.videos.filter((v) => v && (v.url || '').trim()) : [];
 
   return (
     <>
@@ -91,6 +100,48 @@ const Innovations = () => {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+        {videos.length > 0 && (
+          <div className="mt-14">
+            <h2 className="text-2xl sm:text-3xl font-bold text-charcoal text-center mb-8">Videos</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {videos.map((v, idx) => {
+                const ytId = getYouTubeId(v.url);
+                const thumb = ytId ? `https://img.youtube.com/vi/${ytId}/hqdefault.jpg` : null;
+                return (
+                  <a
+                    key={idx}
+                    href={v.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden hover:shadow-lg transition-all"
+                  >
+                    <div className="relative aspect-video bg-navy flex items-center justify-center overflow-hidden">
+                      {thumb && (
+                        <img
+                          src={thumb}
+                          alt={v.title || 'Innovation Video'}
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        />
+                      )}
+                      <div className="absolute inset-0 bg-black/25 group-hover:bg-black/35 transition-colors flex items-center justify-center">
+                        <span className="w-14 h-14 rounded-full bg-red-600 text-white flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+                          <Play className="w-6 h-6 fill-white ml-0.5" />
+                        </span>
+                      </div>
+                    </div>
+                    {v.title && (
+                      <div className="p-4">
+                        <h3 className="font-semibold text-sm text-charcoal group-hover:text-primary transition-colors line-clamp-2">
+                          {v.title}
+                        </h3>
+                      </div>
+                    )}
+                  </a>
+                );
+              })}
+            </div>
           </div>
         )}
         {(cta.title || cta.text) && (

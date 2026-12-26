@@ -141,9 +141,11 @@ const Blogs = () => {
                   className="w-full h-full object-contain"
                   onError={(e) => { e.target.onerror = null; e.target.src = '/images/facility-highlights.jpg'; }}
                 />
-                <span className="absolute top-3 left-3 bg-navy/90 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
-                  {b.category || 'Science & R&D'}
-                </span>
+                {b.category && (
+                  <span className="absolute top-3 left-3 bg-navy/90 backdrop-blur-sm text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full">
+                    {b.category}
+                  </span>
+                )}
               </div>
 
               <div className="p-6 flex-1 flex flex-col justify-between">

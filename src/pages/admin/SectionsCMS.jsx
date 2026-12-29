@@ -331,6 +331,7 @@ const emptyForm = {
   anatomyStages: defaultAnatomyStages,
   steps: defaultIdeaSteps,
   categories: defaultHealthCategories,
+  maxCategories: '',
   tagline: 'The Right Format Can Define the Product Experience.',
   featuredBadge: 'Featured Format',
   featuredTitle: 'LIQUID-FILLED HARD CAPSULES',
@@ -429,6 +430,7 @@ const SectionsCMS = () => {
         Array.isArray(content?.categories) && content.categories.length > 0
           ? content.categories
           : defaultHealthCategories,
+      maxCategories: content?.maxCategories ?? '',
       tagline: content?.tagline ?? 'The Right Format Can Define the Product Experience.',
       featuredBadge: content?.featuredBadge ?? 'Featured Format',
       featuredTitle: content?.featuredTitle ?? 'LIQUID-FILLED HARD CAPSULES',
@@ -590,6 +592,8 @@ const SectionsCMS = () => {
 
     if (key === 'home_health_categories') {
       baseContent.categories = Array.isArray(formData.categories) ? formData.categories : [];
+      const parsedMax = parseInt(formData.maxCategories, 10);
+      baseContent.maxCategories = Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 0;
     }
 
     if (key === 'home_dosage_forms') {
@@ -1389,12 +1393,26 @@ const SectionsCMS = () => {
               {/* 1E: Healthcare Solutions — 3x4 category grid editor */}
               {isHealthCategories && (
                 <div className="space-y-3 p-4 bg-gray-50 rounded-2xl border border-gray-200">
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <span className="font-bold text-charcoal text-[11px] uppercase tracking-wider block">Healthcare Categories (3 × 4 Grid)</span>
+                      <span className="font-bold text-charcoal text-[11px] uppercase tracking-wider block">Healthcare Categories (Homepage Grid)</span>
                       <p className="text-[10px] text-gray-500">Each box has a title, link and optional background image. Leave the image empty for the normal look.</p>
                     </div>
-                    <button type="button" onClick={() => resetCollection('categories', defaultHealthCategories)} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold shrink-0"><RotateCcw className="w-3 h-3" /> Reset Defaults</button>
+                    <div className="flex items-center gap-3">
+                      <label className="flex items-center gap-1.5 text-[11px] font-semibold text-charcoal">
+                        <span>Max to Show:</span>
+                        <input
+                          type="number"
+                          min="0"
+                          max="50"
+                          value={formData.maxCategories === 0 || formData.maxCategories === '' ? '' : formData.maxCategories}
+                          onChange={(e) => setFormData({ ...formData, maxCategories: e.target.value })}
+                          placeholder="All"
+                          className="w-16 p-1 border rounded-lg text-xs text-center bg-white"
+                        />
+                      </label>
+                      <button type="button" onClick={() => resetCollection('categories', defaultHealthCategories)} className="inline-flex items-center gap-1 text-[11px] text-primary hover:underline font-semibold shrink-0"><RotateCcw className="w-3 h-3" /> Reset Defaults</button>
+                    </div>
                   </div>
                   <div className="space-y-2.5">
                     {(formData.categories || []).map((cat, idx) => (

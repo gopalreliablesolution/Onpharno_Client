@@ -1,9 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import apiClient from '../api/client';
-import DEFAULTS from '../data/productLabelsDefaults.json';
 
-// Flat CMS labels for the product catalog + detail pages. Empty saved values
-// are kept empty so the golden rule hides the element (no default returns).
+// Flat CMS labels for the product catalog + detail pages loaded 100% from DB.
 const useProductLabels = () => {
   const { data } = useQuery({
     queryKey: ['prod-labels'],
@@ -18,8 +16,8 @@ const useProductLabels = () => {
   const saved = rec?.content || {};
   const txt = (v) => (v ?? '').toString().trim();
   const labels = {};
-  for (const [k, def] of Object.entries(DEFAULTS)) {
-    labels[k] = saved[k] !== undefined && saved[k] !== null ? txt(saved[k]) : def;
+  for (const [k, val] of Object.entries(saved)) {
+    labels[k] = val !== undefined && val !== null ? txt(val) : '';
   }
   return labels;
 };

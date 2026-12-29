@@ -8,8 +8,8 @@ import { ArrowRight } from 'lucide-react';
 
 // Generic block-based renderer for the Products CMS pages (3A–3D and the
 // capsule technology platforms). Everything visible comes from the saved CMS
-// content; empty fields/items are hidden (golden rule).
-const ProductPage = ({ sectionKey, pageKey = 'products', defaults, seoTitle, seoDescription }) => {
+// content in MongoDB; empty fields/items are hidden (golden rule).
+const ProductPage = ({ sectionKey, pageKey = 'products', seoTitle, seoDescription }) => {
   const { data } = useQuery({
     queryKey: ['prod-page', pageKey, sectionKey],
     queryFn: async () => {
@@ -20,7 +20,7 @@ const ProductPage = ({ sectionKey, pageKey = 'products', defaults, seoTitle, seo
     },
   });
   const rec = (data || []).find((s) => s && s.key === sectionKey && s.visible !== false);
-  const d = rec ? { ...defaults, ...(rec.content || {}) } : defaults;
+  const d = rec?.content || {};
   const txt = (v) => (v ?? '').toString().trim();
   const has = (v) => !!txt(v);
   const arr = (v) => (Array.isArray(v)

@@ -186,28 +186,9 @@ const Home = () => {
   );
   const healthCtaText = cmsText(healthSection, healthContent.ctaText, 'Explore All Categories');
   const healthCtaLink = cmsText(healthSection, healthContent.ctaLink, '/products/by-health-category');
-  const defaultHealthCategoryTitles = [
-    'Daily Wellness',
-    "Men's Health",
-    "Women's Health",
-    'Beauty Nutrition',
-    'Sports Nutrition',
-    'Healthy Ageing',
-    'Gut Health',
-    'Immunity',
-    'Bone & Joint',
-    'Brain Health',
-    'Sleep & Stress',
-    'Specialized Nutrition',
-  ];
-  const defaultHealthCategoryCards = defaultHealthCategoryTitles.map((title) => ({
-    title,
-    link: `/products/by-health-category?category=${encodeURIComponent(title)}`,
-    image: '',
-    imageAlt: '',
-  }));
-  const cmsHealthCards = Array.isArray(healthContent.categories) ? healthContent.categories : null;
-  const healthCategoryCards = (cmsHealthCards ?? defaultHealthCategoryCards)
+  const cmsHealthCards = Array.isArray(healthContent.categories) ? healthContent.categories : [];
+  const maxHealthCategories = parseInt(healthContent.maxCategories, 10) || 0;
+  const parsedHealthCards = cmsHealthCards
     .map((cat) => {
       const title = (cat?.title ?? '').toString().trim();
       return {
@@ -219,6 +200,9 @@ const Home = () => {
       };
     })
     .filter((cat) => cat.title);
+  const healthCategoryCards = maxHealthCategories > 0
+    ? parsedHealthCards.slice(0, maxHealthCategories)
+    : parsedHealthCards;
   const showHealthSection =
     !healthSection || healthSection.visible !== false
       ? healthSection
